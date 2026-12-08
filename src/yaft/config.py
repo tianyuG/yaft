@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from .quiet import parse_hhmm
 from .render.palette import PROFILES, Profile
 
 FACINGS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
@@ -57,6 +58,15 @@ class ButtonsConfig:
 
 
 @dataclass
+class QuietHoursConfig:
+    enabled: bool = False
+    start: str = "23:00"
+    end: str = "07:00"
+    refresh: int = 3600
+    wake_for_emergencies: bool = True
+
+
+@dataclass
 class GeneralConfig:
     location: str = ""
     latitude: float | None = None
@@ -76,6 +86,7 @@ class GeneralConfig:
     aircraft: AircraftConfig = field(default_factory=AircraftConfig)
     earthquake: EarthquakeConfig = field(default_factory=EarthquakeConfig)
     buttons: ButtonsConfig = field(default_factory=ButtonsConfig)
+    quiet_hours: QuietHoursConfig = field(default_factory=QuietHoursConfig)
 
 
 @dataclass
@@ -182,7 +193,8 @@ def _build(cls, data: Any, where: str, problems: list[str]):
             continue
         f = known[key]
         default = getattr(cls(), key)
-        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, ButtonsConfig, StopSettings)):
+        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, ButtonsConfig, QuietHoursConfig,
+                                StopSettings)):
             kwargs[key] = _build(type(default), value, f"{where}.{key}", problems)
             continue
         if isinstance(default, list):
@@ -291,6 +303,16 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     _choice(problems, "config.aircraft", "source", a.source, ["readsb"])
     if a.poll_interval < 5:
         problems.append("[config.aircraft] `poll_interval` must be at least 5 seconds")
+
+    qh = g.quiet_hours
+    for key in ("start", "end"):
+        if parse_hhmm(getattr(qh, key)) is None:
+            problems.append(f"[config.quiet_hours] `{key}` should be a 24-hour time like \"23:00\", not {getattr(qh, key)!r}")
+    if qh.start == qh.end:
+        problems.append("[config.quiet_hours] `start` and `end` are the same time")
+    if qh.refresh < d.min_refresh:
+        problems.append(f"[config.quiet_hours] `refresh` ({qh.refresh}) must be at least [config.display] "
+                        f"`min_refresh` ({d.min_refresh})")
 
     q = g.earthquake
     if q.override_minutes <= 0:

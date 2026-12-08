@@ -191,6 +191,33 @@ previous_gpio = -1
 
 
 # -----------------------------------------------------------------------------
+#  [config.quiet_hours]: redraw less often at night (optional)
+#
+#  E-paper wears with every refresh. A quiet window, for example overnight,
+#  redraws only every `refresh` seconds, which roughly doubles the panel's
+#  expected life. Normal redraws resume as soon as the window ends.
+# -----------------------------------------------------------------------------
+[config.quiet_hours]
+
+# true to turn quiet hours on.
+enabled = false
+
+# When the quiet window starts and ends, as 24-hour local times ("HH:MM").
+# The window may run past midnight.
+start = "23:00"
+end = "07:00"
+
+# Seconds between redraws during quiet hours (3600 = once an hour). The map
+# shows "quiet until 07:00" so the clock isn't mistaken for the current time.
+refresh = 3600
+
+# true still redraws early when an aircraft squawks an emergency or an
+# earthquake override starts. false keeps the screen untouched until the
+# next quiet-hours redraw.
+wake_for_emergencies = true
+
+
+# -----------------------------------------------------------------------------
 #  [aerodromes]: which airspaces to show, in order
 # -----------------------------------------------------------------------------
 [aerodromes]

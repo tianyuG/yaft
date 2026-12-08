@@ -225,7 +225,8 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
 
     tiny = fonts.font("sans", st.s(11))
     stale_col = c.emergency_bg if not st.pal.greyscale else c.target_fg
-    d.text((st.s(4), st.s(3)), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else ""), font=tiny,
+    d.text((st.s(4), st.s(3)), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else "")
+           + (f"  ·  {data.note}" if data.note else ""), font=tiny,
            fill=stale_col if data.stale else c.map_rings)
     rtxt = f"R {radius_u:g} {data.radius_unit.upper()}  ·  {len(data.aircraft)} ac"
     d.text((size - st.s(4) - tiny.getlength(rtxt), st.s(3)), rtxt, font=tiny, fill=c.map_rings)

@@ -27,6 +27,7 @@ class MapData:
     stale: bool = False
     is_home: bool = False
     epicenter: tuple[float, float] | None = None
+    note: str = ""  # shown after the timestamp, e.g. "quiet until 07:00"
 
 
 @dataclass

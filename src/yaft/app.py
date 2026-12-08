@@ -28,6 +28,7 @@ from .providers.weather import NWS, Alert
 from .render.model import MapData, PanelData, ScreenData
 from .render.screen import render, to_native
 from .scheduler import Scheduler, Stop
+from .quiet import parse_hhmm, window_end
 from .timefmt import time_synced, zulu_offset
 from .zoom import Target
 
@@ -85,6 +86,15 @@ class App:
         if not stops:
             raise RuntimeError("none of the configured aerodromes could be found")
         self.scheduler = Scheduler(stops, time.monotonic())
+
+    # ------------------------------------------------------------------ quiet hours
+
+    def quiet_end(self) -> dt.datetime | None:
+        """End of the current quiet window, or None outside quiet hours."""
+        qh = self.cfg.config.quiet_hours
+        if not qh.enabled:
+            return None
+        return window_end(self.clock(), parse_hhmm(qh.start), parse_hhmm(qh.end))
 
     # ------------------------------------------------------------------ data
 
@@ -155,6 +165,9 @@ class App:
             as_of=now_utc, stale=stale, is_home=stop.kind == "home",
             epicenter=(stop.note.lat, stop.note.lon) if stop.kind == "earthquake" else None,
         )
+        quiet_until = self.quiet_end()
+        if quiet_until:
+            map_data.note = f"quiet until {quiet_until:%H:%M}"
 
         try:
             weather = self.weather.current()
@@ -257,9 +270,17 @@ class App:
         next_draw = time.monotonic()  # draw straight away at start-up
         next_poll = time.monotonic() + g.aircraft.poll_interval
         next_quake = time.monotonic()
+        qh = g.quiet_hours
+        was_quiet = False
         try:
             while True:
                 now = time.monotonic()
+                quiet_end = self.quiet_end()
+                quiet = quiet_end is not None
+                wake = not quiet or qh.wake_for_emergencies
+                if was_quiet and not quiet:  # quiet hours just ended: catch up straight away
+                    next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
+                was_quiet = quiet
                 # ---- commands (buttons, and later USB/network remotes)
                 try:
                     while True:
@@ -270,15 +291,15 @@ class App:
                         next_draw = max(now, last_draw + floor)
                 except queue.Empty:
                     pass
-                if self.scheduler.tick(now):
+                if self.scheduler.tick(now) and not quiet:
                     next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if now >= next_poll:
                     next_poll = now + g.aircraft.poll_interval
-                    if self.check_emergencies() and g.aircraft.redraw_on_emergency:
+                    if self.check_emergencies() and g.aircraft.redraw_on_emergency and wake:
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if self.usgs and now >= next_quake:
                     next_quake = now + 120
-                    if self.check_earthquakes():
+                    if self.check_earthquakes() and wake:
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
 
                 if now >= next_draw:
@@ -295,8 +316,12 @@ class App:
                     took = time.monotonic() - started
                     expected = 0.7 * expected + 0.3 * took
                     last_draw = started
-                    next_draw = self._aligned(started + self.scheduler.refresh, expected,
-                                              earliest=started + d.min_refresh)
+                    interval = qh.refresh if quiet else self.scheduler.refresh
+                    due = started + interval
+                    if quiet:  # don't sleep past the end of quiet hours
+                        end_mono = now + (quiet_end - self.clock()).total_seconds()
+                        due = min(due, end_mono - expected)
+                    next_draw = self._aligned(due, expected, earliest=started + d.min_refresh)
                     log.info("redrew %s in %.1f s; next in %.0f s", self.scheduler.current.key, took,
                              next_draw - time.monotonic())
                 time.sleep(0.5)
