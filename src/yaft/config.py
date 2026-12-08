@@ -81,7 +81,7 @@ class GeneralConfig:
     clock_24h: bool = True
     units_temp: str = "F"
     units_wind: str = "kt"
-    metar_style: str = "raw"
+    metar_style: str = "both"
     notam_overflow: str = "truncate"
     alert_min_severity: str = "Moderate"
     cache_dir: str = "cache"
@@ -285,7 +285,7 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     g.units_temp = g.units_temp.upper()
     _choice(problems, "config", "units_temp", g.units_temp, ["F", "C"])
     _choice(problems, "config", "units_wind", g.units_wind, ["kt", "mph", "kmh"])
-    _choice(problems, "config", "metar_style", g.metar_style, ["raw", "decoded"])
+    _choice(problems, "config", "metar_style", g.metar_style, ["raw", "decoded", "both"])
     _choice(problems, "config", "notam_overflow", g.notam_overflow, ["truncate", "shrink"])
     _choice(problems, "config", "alert_min_severity", g.alert_min_severity, SEVERITIES)
 

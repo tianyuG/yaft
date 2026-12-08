@@ -70,11 +70,11 @@ def test_scheduler_rotation_override_and_notams():
     assert s.current.key == "EQ"
     assert not s.tick(400)
     assert s.tick(500) and s.current.key == "B"
-    assert s.next_notam(3) == (0, 3)
-    assert s.next_notam(3) == (1, 3)
-    assert s.next_notam(3) == (2, 3)
-    assert s.next_notam(3) == (0, 3)
-    assert s.next_notam(0) == (0, 0)
+    assert s.next_notam_page() == 0
+    assert s.next_notam_page(advance=False) == 0
+    assert s.next_notam_page() == 1
+    assert s.next_notam_page(advance=False) == 1
+    assert s.next_notam_page() == 2
 
 
 def test_theme_colours_checked_against_panel_palette():

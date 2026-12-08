@@ -63,6 +63,6 @@ def test_partial_update_keeps_labels_and_notam():
     first = app.gather(NOW)
     minor = app.gather(NOW, advance=False)
     assert minor.map.full == first.map.full and minor.map.radius_nm == first.map.radius_nm
-    assert minor.panel.notam_index == first.panel.notam_index == 0
+    assert minor.panel.notam_page == first.panel.notam_page == 0
     nxt = app.gather(NOW)
-    assert nxt.panel.notam_index == 1 and nxt.map.full != first.map.full
+    assert nxt.panel.notam_page == 1 and nxt.map.full != first.map.full

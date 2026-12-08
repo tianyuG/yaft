@@ -159,7 +159,7 @@ def heading(d, st: Style, x: int, y: int, w: int, text: str, right: str = "") ->
     return y + fonts.line_height(f) + st.s(2)
 
 
-def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines: int = 6) -> int:
+def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines: int = 10) -> int:
     c, s = st.c, st.s
     m = p.metar
     top = y
@@ -176,46 +176,107 @@ def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines:
         f = fonts.font("sans", s(15))
         d.text((x + s(PAD), y), "no METAR available", font=f, fill=c.panel_fg)
         return y + fonts.line_height(f)
-    if p.metar_style == "decoded" and m.decoded:
-        f = fonts.font("sans", s(14))
-        lines = [fonts.ellipsize(ln, f, inner) for ln in m.decoded]
-    else:
-        f = fonts.font("mono", s(13))
-        lines = fonts.wrap(m.raw, f, inner)
-    for ln in lines[:max_lines]:
+    decoded = p.metar_style in ("decoded", "both") and bool(m.decoded)
+    lines: list[tuple[str, object]] = []
+    if p.metar_style in ("raw", "both") or not decoded:
+        rf = fonts.font("mono", s(13))
+        lines += [(ln, rf) for ln in fonts.wrap(m.raw, rf, inner)[:4]]
+    if decoded:
+        df = fonts.font("sans", s(14))
+        if lines:
+            lines.append(("", None))  # a little space between the raw report and its decoding
+        lines += [(fonts.ellipsize(ln, df, inner), df) for ln in m.decoded]
+    for ln, f in lines[:max_lines]:
+        if f is None:
+            y += s(4)
+            continue
         d.text((x + s(PAD), y), ln, font=f, fill=c.panel_fg)
         y += fonts.line_height(f)
     return y
 
 
+NOTAM_GAP = 8  # design pixels between two NOTAMs on a page
+
+
+def _notam_fonts(st: Style):
+    return fonts.font("sans_bold", st.s(12)), fonts.font("sans", st.s(12)), fonts.font("mono", st.s(13))
+
+
+def notam_pages(notams, st: Style, width: int, height: int) -> list[list[int]]:
+    """Split NOTAMs into pages: as many whole NOTAMs, in order, as fit in
+    width × height at the normal text size. One too long for a page of its own
+    gets a page to itself (and is cut short or shrunk when drawn)."""
+    head_f, _, body_f = _notam_fonts(st)
+    head_h, line_h, gap = fonts.line_height(head_f), fonts.line_height(body_f), st.s(NOTAM_GAP)
+    pages: list[list[int]] = []
+    page: list[int] = []
+    used = 0
+    for i, n in enumerate(notams):
+        h = head_h + len(fonts.wrap(n.text, body_f, width)) * line_h
+        need = used + gap + h if page else h
+        if page and need > height:
+            pages.append(page)
+            page, used = [i], h
+        else:
+            page.append(i)
+            used = need
+    if page:
+        pages.append(page)
+    return pages
+
+
 def notam_section(d, p: PanelData, st: Style, x: int, y: int, w: int, bottom: int) -> int:
     c, s = st.c, st.s
-    y = heading(d, st, x, y, w, "NOTAM", p.notam.number if p.notam else "")
     msg_f = fonts.font("sans", s(15))
-    if p.notam_error:
-        d.text((x + s(PAD), y), "NOTAMs unavailable", font=msg_f, fill=c.panel_fg)
-        return bottom
-    if not p.notam:
-        d.text((x + s(PAD), y), "No active NOTAMs", font=msg_f, fill=c.panel_fg)
+    if p.notam_error or not p.notams:
+        y = heading(d, st, x, y, w, "NOTAM")
+        d.text((x + s(PAD), y), "NOTAMs unavailable" if p.notam_error else "No active NOTAMs",
+               font=msg_f, fill=c.panel_fg)
         return bottom
     footer_f = fonts.font("sans_bold", s(12))
     footer_y = bottom - s(PAD) - fonts.line_height(footer_f)
-    _notam_text(d, p, st, x + s(PAD), y, w - 2 * s(PAD), footer_y - s(4))
-    pager = f"{p.notam_index + 1} of {p.notam_count}"
-    d.text((x + w - s(PAD) - footer_f.getlength(pager), footer_y), pager, font=footer_f, fill=c.heading_fg)
-    if p.notam.end:
-        d.text((x + s(PAD), footer_y), f"until {p.notam.end:%d %b %H:%MZ}", font=fonts.font("sans", s(12)),
-               fill=c.panel_fg)
+    head_h = fonts.line_height(fonts.font("sans_bold", s(13))) + s(2)
+    left, inner = x + s(PAD), w - 2 * s(PAD)
+    top, avail_bottom = y + head_h, footer_y - s(4)
+    pages = notam_pages(p.notams, st, inner, avail_bottom - top)
+    page_no = p.notam_page % len(pages)
+    page = pages[page_no]
+    p.notam_shown = list(page)
+
+    total = len(p.notams)
+    span = f"{page[0] + 1} of {total}" if len(page) == 1 else f"{page[0] + 1}–{page[-1] + 1} of {total}"
+    heading(d, st, x, y, w, "NOTAMs" if total > 1 else "NOTAM", span)
+
+    head_f, small_f, body_f = _notam_fonts(st)
+    yy = top
+    for i in page:
+        n = p.notams[i]
+        d.text((left, yy), n.number, font=head_f, fill=c.heading_fg)
+        until = ""
+        if n.end:
+            this_year = p.clock is not None and n.end.year == p.clock.year
+            until = f"until {n.end:%d %b %H:%MZ}" if this_year else f"until {n.end:%d %b %Y}"
+        if until:
+            d.text((left + inner - small_f.getlength(until), yy), until, font=small_f, fill=c.panel_fg)
+        yy += fonts.line_height(head_f)
+        yy = _notam_text(d, n.text, p.notam_overflow, st, left, yy, inner, avail_bottom)
+        yy += s(NOTAM_GAP)
+
+    if len(pages) > 1:
+        pager = f"page {page_no + 1} of {len(pages)}"
+        d.text((x + w - s(PAD) - footer_f.getlength(pager), footer_y), pager, font=footer_f, fill=c.heading_fg)
     return bottom
 
 
-def _notam_text(d, p: PanelData, st: Style, x: int, top: int, width: int, bottom: int):
+def _notam_text(d, text: str, overflow: str, st: Style, x: int, top: int, width: int, bottom: int) -> int:
+    """Draw wrapped NOTAM text; returns the y below it. Text that doesn't fit is
+    shrunk (overflow = "shrink", down to a minimum) and then cut short with "…"."""
     size = st.s(13)
-    min_size = st.s(10) if p.notam_overflow == "shrink" else size
+    min_size = st.s(10) if overflow == "shrink" else size
     while True:
         f = fonts.font("mono", size)
         lh = fonts.line_height(f)
-        lines = fonts.wrap(p.notam.text, f, width)
+        lines = fonts.wrap(text, f, width)
         fit = max(1, (bottom - top) // lh)
         if len(lines) <= fit or size <= min_size:
             break
@@ -225,6 +286,7 @@ def _notam_text(d, p: PanelData, st: Style, x: int, top: int, width: int, bottom
         lines[-1] = fonts.ellipsize(lines[-1] + " …", f, width)
     for i, ln in enumerate(lines):
         d.text((x, top + i * lh), ln, font=f, fill=st.c.panel_fg)
+    return top + len(lines) * lh
 
 
 # --------------------------------------------------------------------------- layouts

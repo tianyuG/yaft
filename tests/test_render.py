@@ -37,12 +37,28 @@ def test_frames_are_deterministic(tmp_path):
     assert one() == one()
 
 
-def test_notam_pages_advance(app):
-    seen = []
+def test_notam_pages_fit_and_advance(app):
+    # The fixture's middle NOTAM is deliberately too long to share a page, so each gets its own.
+    shown = []
     for _ in range(4):
         d = app.gather(NOW)
-        seen.append((d.panel.notam_index, d.panel.notam_count))
-    assert seen == [(0, 3), (1, 3), (2, 3), (0, 3)]
+        render(d, app.cfg)
+        shown.append(d.panel.notam_shown)
+    assert shown == [[0], [1], [2], [0]]
+
+
+def test_notam_pages_pack_short_notams(app):
+    from yaft.providers.notam import Notam
+    from yaft.render.panel import notam_pages
+    from yaft.render.screen import style_for
+
+    st = style_for(app.cfg)
+    short = [Notam(f"12/{i:03d}", "RWY 06 PAPI U/S", None, None) for i in range(10)]
+    pages = notam_pages(short, st, 300, 200)
+    assert len(pages) > 1 and all(len(p) > 1 for p in pages[:-1])
+    assert [i for p in pages for i in p] == list(range(10))
+    long = [Notam("1/1", "WORD " * 400, None, None)] + short[:2]
+    assert notam_pages(long, st, 300, 200)[0] == [0]
 
 
 def test_emergency_and_alert_render(app):

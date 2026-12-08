@@ -59,9 +59,12 @@ units_wind = "kt"
 # How to show the METAR (airport weather report):
 #   "raw"     - the report as published, e.g. "KROA 071854Z 24012KT 10SM FEW050 ..."
 #   "decoded" - one line per element: wind, visibility, sky, temp, pressure.
-metar_style = "raw"
+#   "both"    - the raw report with the decoded lines underneath.
+metar_style = "both"
 
-# What to do when a NOTAM is longer than the space available:
+# NOTAMs are shown a page at a time: as many whole NOTAMs as fit at the normal
+# text size, moving on to the next page at each full redraw.
+# What to do when a single NOTAM is longer than a whole page:
 #   "truncate" - cut it off and end with "…"
 #   "shrink"   - reduce the font size (down to a minimum) until it fits,
 #                then truncate if it still doesn't.

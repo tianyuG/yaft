@@ -208,10 +208,8 @@ class App:
                 log.warning("metar: %s", e)
             if self.notams:
                 try:
-                    notams = self.notams.fetch(icao)
-                    i, n = self.scheduler.next_notam(len(notams), advance)
-                    if n:
-                        panel.notam, panel.notam_index, panel.notam_count = notams[i], i, n
+                    panel.notams = self.notams.fetch(icao)
+                    panel.notam_page = self.scheduler.next_notam_page(advance)
                 except Exception as e:  # noqa: BLE001
                     log.warning("notams: %s", e)
                     panel.notam_error = True

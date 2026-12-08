@@ -45,9 +45,9 @@ class PanelData:
     metar: Metar | None = None
     metar_style: str = "raw"
     notams_enabled: bool = False
-    notam: Notam | None = None
-    notam_index: int = 0
-    notam_count: int = 0
+    notams: list[Notam] = field(default_factory=list)
+    notam_page: int = 0  # page counter; the renderer takes it modulo the number of pages
+    notam_shown: list[int] = field(default_factory=list)  # filled in by the renderer
     notam_error: bool = False
     notam_overflow: str = "truncate"
 
