@@ -81,6 +81,20 @@ cache_dir = "cache"
 # -----------------------------------------------------------------------------
 [config.display]
 
+# Which e-paper panel this is (sets the size, colours and text scale):
+#   "e6_7in3"      - Waveshare PhotoPainter, 7.3" E6 (Spectra 6), 800×480, 6 colours
+#   "grey16_10in3" - Waveshare 10.3" IT8951 e-paper, 1872×1404, 16 greys
+#                    (PNG output only for now)
+profile = "e6_7in3"
+
+# How the screen is mounted:
+#   "landscape" - map on the left, information panel on the right
+#   "portrait"  - map on top, information panel underneath (in columns)
+orientation = "landscape"
+
+# true if the screen is mounted upside down (rotates the picture 180°).
+flip = false
+
 # Where the picture goes:
 #   "png"      - write a PNG file (for trying things out on a computer)
 #   "epd7in3e" - the PhotoPainter's 7.3" E6 (Spectra 6) e-paper panel
@@ -239,9 +253,12 @@ max_aircraft = 6
 # -----------------------------------------------------------------------------
 #  [theme]: colours and text sizes
 #
-#  The E6 panel can only show these colours:
-#    "black", "white", "red", "yellow", "green", "blue"
-#  Avoid yellow on white and blue on black: they are hard to read on e-paper.
+#  Each panel can only show certain colours:
+#    e6_7in3:       "black", "white", "red", "yellow", "green", "blue"
+#    grey16_10in3:  "black", "dark", "grey", "light", "white" (or grey0 … grey15)
+#  Delete a colour line to use the panel's default for it, which you'll want
+#  for most of them after changing `profile`. Avoid yellow on white and blue on
+#  black on the E6: they are hard to read on e-paper.
 # -----------------------------------------------------------------------------
 [theme]
 

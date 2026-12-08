@@ -1,20 +1,44 @@
-"""Compose the full 800×480 screen."""
+"""Compose the full screen for the configured panel profile and orientation."""
 
 from __future__ import annotations
 
 from PIL import Image
 
-from ..config import Theme
+from ..config import Config
 from .model import ScreenData
-from .palette import quantize
 from .panel import render_panel
-from .radar import SIZE, render_map
+from .radar import render_map
+from .style import Style
 
-WIDTH, HEIGHT = 800, 480
+
+def style_for(cfg: Config) -> Style:
+    p = cfg.profile
+    return Style.build(cfg.theme, p.palette, p.text_scale)
 
 
-def render(data: ScreenData, theme: Theme) -> Image.Image:
-    img = Image.new("RGB", (WIDTH, HEIGHT), (255, 255, 255))
-    img.paste(render_map(data.map, theme), (0, 0))
-    img.paste(render_panel(data.panel, theme), (SIZE, 0))
-    return quantize(img)
+def render(data: ScreenData, cfg: Config) -> Image.Image:
+    """Render in the orientation the screen is viewed (landscape: map left, panel
+    right; portrait: map on top, panel below), quantized to the panel's colours."""
+    profile = cfg.profile
+    w, h = profile.canvas_size(cfg.config.display.orientation)
+    st = style_for(cfg)
+    img = Image.new("RGB", (w, h), st.c.panel_bg)
+    if w >= h:  # landscape
+        size = h
+        img.paste(render_map(data.map, st, size), (0, 0))
+        img.paste(render_panel(data.panel, st, w - size, h), (size, 0))
+    else:  # portrait
+        size = w
+        img.paste(render_map(data.map, st, size), (0, 0))
+        img.paste(render_panel(data.panel, st, w, h - size), (0, size))
+    return profile.palette.quantize(img)
+
+
+def to_native(img: Image.Image, cfg: Config) -> Image.Image:
+    """Turn a rendered screen into the panel's native landscape orientation."""
+    d = cfg.config.display
+    if d.orientation == "portrait":
+        img = img.rotate(90, expand=True)  # top of the picture ends up on the panel's left edge
+    if d.flip:
+        img = img.rotate(180)
+    return img

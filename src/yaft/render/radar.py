@@ -1,4 +1,4 @@
-"""The left-hand ATC-style map."""
+"""The ATC-style map (any square size)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,10 @@ import math
 from PIL import Image, ImageDraw
 
 from .. import geo
-from ..config import Theme
 from ..providers.aircraft import Aircraft
 from . import fonts
 from .model import MapData
-from .palette import rgb
-
-SIZE = 480
+from .style import Style
 
 # candidate label offsets: (dx, dy) direction from the target, tried in order
 _DIRS = [(1, -1), (1, 0), (1, 1), (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1)]
@@ -33,30 +30,25 @@ def _overlap(a, b) -> float:
 
 
 class _Block:
-    """A datablock: lines of segments, measured before placement."""
+    """A datablock: measured before placement, drawn after."""
 
-    def __init__(self, ac: Aircraft, full: bool, theme: Theme):
-        self.ac, self.full = ac, full
-        fs = theme.datablock_font_size
+    def __init__(self, ac: Aircraft, full: bool, st: Style):
+        c = st.c
+        self.ac, self.full, self.st = ac, full, st
+        fs = st.s(st.datablock_font_size)
         self.font = fonts.font("mono_bold" if full else "mono", fs)
-        self.chip_font = fonts.font("mono_bold", max(8, fs - 2))
+        self.chip_font = fonts.font("mono_bold", max(8, fs - st.s(2)))
         self.lh = fonts.line_height(self.font)
-        self.pad = 2
-        emergency = ac.is_emergency
-        if emergency:
-            self.bg, self.fg = rgb(theme.emergency_bg), rgb(theme.emergency_fg)
-            self.chip_bg, self.chip_fg = rgb(theme.emergency_fg), rgb(theme.emergency_bg)
+        self.pad = st.s(2)
+        self.emergency = ac.is_emergency
+        if self.emergency:
+            self.bg, self.fg = c.emergency_bg, c.emergency_fg
+            self.chip_bg, self.chip_fg = c.emergency_fg, c.emergency_bg
         else:
-            self.bg = rgb(theme.map_bg)
-            self.fg = rgb(theme.target_fg if full else theme.target_reduced_fg)
-            self.chip_bg, self.chip_fg = rgb(theme.chip_bg), rgb(theme.chip_fg)
-        self.emergency = emergency
-        chips = []
-        if full and ac.type:
-            chips.append(ac.type)
-        if emergency:
-            chips.append("EM")
-        self.chips = chips
+            self.bg = c.map_bg
+            self.fg = c.target_fg if full else c.target_reduced_fg
+            self.chip_bg, self.chip_fg = c.chip_bg, c.chip_fg
+        self.chips = ([ac.type] if full and ac.type else []) + (["EM"] if self.emergency else [])
         self.lines: list[str] = [ac.label]
         if full:
             if ac.route:
@@ -64,7 +56,9 @@ class _Block:
             gs = f"{round(ac.ground_speed_kt):03d}" if ac.ground_speed_kt is not None else "---"
             hdg = f"{round(ac.track_deg) % 360:03d}" if ac.track_deg is not None else "---"
             self.lines.append(f"{ac.flight_level}  {gs} {hdg}")
-        widths = [self.font.getlength(self.lines[0]) + sum(self.chip_font.getlength(c) + 8 for c in chips)]
+        self.gap = st.s(4)
+        widths = [self.font.getlength(self.lines[0])
+                  + sum(self.chip_font.getlength(ch) + 2 * self.gap for ch in self.chips)]
         widths += [self.font.getlength(s) for s in self.lines[1:]]
         self.w = max(widths) + 2 * self.pad
         self.h = self.lh * len(self.lines) + 2 * self.pad
@@ -72,16 +66,20 @@ class _Block:
     def draw(self, d: ImageDraw.ImageDraw, x: float, y: float):
         if self.emergency or self.full:
             d.rectangle((x, y, x + self.w, y + self.h), fill=self.bg)
+            if self.emergency and self.st.pal.greyscale:
+                # no colour to stand out with: add a heavy outline
+                d.rectangle((x - 2, y - 2, x + self.w + 2, y + self.h + 2), outline=self.fg,
+                            width=max(2, self.st.s(2)))
         cx, cy = x + self.pad, y + self.pad
         d.text((cx, cy), self.lines[0], font=self.font, fill=self.fg)
-        cx += self.font.getlength(self.lines[0]) + 4
+        cx += self.font.getlength(self.lines[0]) + self.gap
         for chip in self.chips:
-            cw = self.chip_font.getlength(chip) + 4
+            cw = self.chip_font.getlength(chip) + self.gap
             top = cy + 1
             d.rectangle((cx, top, cx + cw, top + self.lh - 2), fill=self.chip_bg)
-            d.text((cx + 2, top + (self.lh - 2 - fonts.line_height(self.chip_font)) / 2), chip,
+            d.text((cx + self.gap / 2, top + (self.lh - 2 - fonts.line_height(self.chip_font)) / 2), chip,
                    font=self.chip_font, fill=self.chip_fg)
-            cx += cw + 4
+            cx += cw + self.gap
         for i, line in enumerate(self.lines[1:], start=1):
             d.text((x + self.pad, cy + i * self.lh), line, font=self.font, fill=self.fg)
         # climb/descent arrow after the flight level on the last line
@@ -97,12 +95,14 @@ class _Block:
                 d.polygon([(ax, ay - s), (ax + 2 * s, ay - s), (ax + s, ay + s)], fill=self.fg)
 
 
-def render_map(data: MapData, theme: Theme) -> Image.Image:
-    img = Image.new("RGB", (SIZE, SIZE), rgb(theme.map_bg))
+def render_map(data: MapData, st: Style, size: int) -> Image.Image:
+    c = st.c
+    img = Image.new("RGB", (size, size), c.map_bg)
     d = ImageDraw.Draw(img)
-    proj = geo.Projection(data.center[0], data.center[1], data.radius_nm, SIZE, up_deg=data.up_deg)
-    small = fonts.font("sans", 11)
-    ring_c = rgb(theme.map_rings)
+    proj = geo.Projection(data.center[0], data.center[1], data.radius_nm, size, up_deg=data.up_deg)
+    small = fonts.font("sans", st.s(11))
+    line_w = st.s(1)
+    mid = size / 2
 
     def px(line):
         return [proj.nm_to_px(x, y) for x, y in line]
@@ -110,15 +110,13 @@ def render_map(data: MapData, theme: Theme) -> Image.Image:
     # ---- basemap
     if data.layer:
         L = data.layer
-        for ln in L.water_areas:
-            d.line(px(ln), fill=rgb(theme.map_water), width=1)
-        for ln in L.water_lines:
-            d.line(px(ln), fill=rgb(theme.map_water), width=1)
+        for ln in L.water_areas + L.water_lines:
+            d.line(px(ln), fill=c.map_water, width=line_w)
         for ln in L.roads:
-            d.line(px(ln), fill=rgb(theme.map_roads), width=1)
-        rw = max(2, min(5, round(proj.px_per_nm * 0.05)))
+            d.line(px(ln), fill=c.map_roads, width=line_w)
+        rw = max(st.s(2), min(st.s(5), round(proj.px_per_nm * 0.05)))
         for ln in L.runways:
-            d.line(px(ln), fill=rgb(theme.map_runways), width=rw)
+            d.line(px(ln), fill=c.map_runways, width=rw)
 
     # ---- range rings (in the configured unit)
     radius_u = geo.from_nm(data.radius_nm, data.radius_unit)
@@ -126,81 +124,80 @@ def render_map(data: MapData, theme: Theme) -> Image.Image:
     k = 1
     while step * k <= radius_u * 1.42:
         r = geo.to_nm(step * k, data.radius_unit) * proj.px_per_nm
-        c = SIZE / 2
-        d.ellipse((c - r, c - r, c + r, c + r), outline=ring_c, width=1)
-        label = f"{step * k:g}"
+        d.ellipse((mid - r, mid - r, mid + r, mid + r), outline=c.map_rings, width=line_w)
         a = math.radians(-50)
-        lx, ly = c + r * math.cos(a) + 2, c + r * math.sin(a) - 12
-        if 0 < lx < SIZE - 20 and 14 < ly < SIZE - 14:
-            d.text((lx, ly), label, font=small, fill=ring_c)
+        lx, ly = mid + r * math.cos(a) + st.s(2), mid + r * math.sin(a) - st.s(12)
+        if 0 < lx < size - st.s(20) and st.s(14) < ly < size - st.s(14):
+            d.text((lx, ly), f"{step * k:g}", font=small, fill=c.map_rings)
         k += 1
 
     # ---- compass ticks
-    if theme.compass_ticks:
-        c = SIZE / 2
-        r_out = SIZE / 2 - 1
+    if st.compass_ticks:
+        r_out = mid - 1
         for deg in range(0, 360, 10):
             a = math.radians(proj.screen_angle(deg) - 90)
-            ln = 10 if deg % 30 == 0 else 5
-            d.line((c + math.cos(a) * r_out, c + math.sin(a) * r_out,
-                    c + math.cos(a) * (r_out - ln), c + math.sin(a) * (r_out - ln)), fill=ring_c, width=1)
+            ln = st.s(10) if deg % 30 == 0 else st.s(5)
+            d.line((mid + math.cos(a) * r_out, mid + math.sin(a) * r_out,
+                    mid + math.cos(a) * (r_out - ln), mid + math.sin(a) * (r_out - ln)), fill=c.map_rings, width=line_w)
+        f = fonts.font("sans_bold", st.s(13))
         for deg, name in ((0, "N"), (90, "E"), (180, "S"), (270, "W")):
             a = math.radians(proj.screen_angle(deg) - 90)
-            rr = r_out - 20
-            f = fonts.font("sans_bold", 13)
-            w = f.getlength(name)
-            d.text((c + math.cos(a) * rr - w / 2, c + math.sin(a) * rr - 8), name, font=f, fill=ring_c)
+            rr = r_out - st.s(20)
+            d.text((mid + math.cos(a) * rr - f.getlength(name) / 2, mid + math.sin(a) * rr - st.s(8)), name,
+                   font=f, fill=c.map_rings)
 
     # ---- centre marker
-    c = SIZE / 2
     if data.is_home:
-        s = 6
-        d.polygon([(c - s, c), (c, c - s - 2), (c + s, c)], outline=ring_c)
-        d.rectangle((c - s + 2, c, c + s - 2, c + s), outline=ring_c)
+        s = st.s(6)
+        d.polygon([(mid - s, mid), (mid, mid - s - st.s(2)), (mid + s, mid)], outline=c.map_rings)
+        d.rectangle((mid - s + st.s(2), mid, mid + s - st.s(2), mid + s), outline=c.map_rings)
     elif not (data.layer and data.layer.runways):
-        d.ellipse((c - 5, c - 5, c + 5, c + 5), outline=rgb(theme.map_runways), width=2)
+        r = st.s(5)
+        d.ellipse((mid - r, mid - r, mid + r, mid + r), outline=c.map_runways, width=st.s(2))
 
     if data.epicenter:
         ex, ey = proj.project(*data.epicenter)
         for rr in (4, 9, 14):
-            d.ellipse((ex - rr, ey - rr, ex + rr, ey + rr), outline=rgb(theme.emergency_bg), width=2)
+            rr = st.s(rr)
+            d.ellipse((ex - rr, ey - rr, ex + rr, ey + rr), outline=c.emergency_bg, width=st.s(2))
 
-    # ---- aircraft
+    # ---- aircraft symbols and heading vectors
     placed: list[tuple[float, float, float, float]] = []
-    reserved = [(0, SIZE - 34, 150, SIZE), (0, 0, 140, 18), (SIZE - 120, 0, SIZE, 18)]
+    reserved = [(0, size - st.s(34), st.s(150), size), (0, 0, st.s(140), st.s(18)), (size - st.s(120), 0, size, st.s(18))]
     targets = []
     for ac in data.aircraft:
         x, y = proj.project(ac.lat, ac.lon)
-        if not (2 <= x <= SIZE - 2 and 2 <= y <= SIZE - 2):
-            continue
-        targets.append((ac, x, y))
+        if 2 <= x <= size - 2 and 2 <= y <= size - 2:
+            targets.append((ac, x, y))
 
+    sym = st.s(3)
     for ac, x, y in targets:
         full = ac.hex in data.full
-        col = rgb(theme.emergency_bg if ac.is_emergency else theme.target_fg if full else theme.target_reduced_fg)
+        col = c.emergency_bg if ac.is_emergency else c.target_fg if full else c.target_reduced_fg
+        if ac.is_emergency and st.pal.greyscale:
+            col = c.target_fg
         if ac.track_deg is not None and ac.ground_speed_kt and not ac.on_ground:
             a = math.radians(proj.screen_angle(ac.track_deg) - 90)
-            ln = max(6, min(40, ac.ground_speed_kt / 60 * proj.px_per_nm))
-            d.line((x, y, x + math.cos(a) * ln, y + math.sin(a) * ln), fill=col, width=1)
+            ln = max(st.s(6), min(st.s(40), ac.ground_speed_kt / 60 * proj.px_per_nm))
+            d.line((x, y, x + math.cos(a) * ln, y + math.sin(a) * ln), fill=col, width=line_w)
         if full or ac.is_emergency:
-            s = 3
-            d.rectangle((x - s, y - s, x + s, y + s), fill=col)
+            d.rectangle((x - sym, y - sym, x + sym, y + sym), fill=col)
         else:
-            s = 3
-            d.line((x - s, y, x + s, y), fill=col, width=1)
-            d.line((x, y - s, x, y + s), fill=col, width=1)
-        placed.append((x - 4, y - 4, x + 4, y + 4))
+            d.line((x - sym, y, x + sym, y), fill=col, width=line_w)
+            d.line((x, y - sym, x, y + sym), fill=col, width=line_w)
+        placed.append((x - sym - 1, y - sym - 1, x + sym + 1, y + sym + 1))
 
+    # ---- datablocks: emergencies first, then full, then reduced; nearest first
     order = sorted(targets, key=lambda t: (not t[0].is_emergency, t[0].hex not in data.full, t[0].distance_nm))
     for ac, x, y in order:
-        block = _Block(ac, ac.hex in data.full, theme)
+        block = _Block(ac, ac.hex in data.full, st)
         best = None
-        for dist in (6, 18, 34):
+        for dist in (st.s(6), st.s(18), st.s(34)):
             for dx, dy in _DIRS:
                 bx = x + dx * dist + (0 if dx > 0 else -block.w if dx < 0 else -block.w / 2)
                 by = y + dy * dist + (0 if dy > 0 else -block.h if dy < 0 else -block.h / 2)
                 rect = (bx, by, bx + block.w, by + block.h)
-                if rect[0] < 1 or rect[1] < 1 or rect[2] > SIZE - 1 or rect[3] > SIZE - 1:
+                if rect[0] < 1 or rect[1] < 1 or rect[2] > size - 1 or rect[3] > size - 1:
                     continue
                 cost = sum(_overlap(rect, p) for p in placed) + 0.5 * sum(_overlap(rect, r) for r in reserved)
                 cost += dist * 0.5
@@ -211,26 +208,27 @@ def render_map(data: MapData, theme: Theme) -> Image.Image:
         if best is None:
             continue
         _, rect, dist = best
-        if dist > 6:
-            # leader line from the target to the nearest point of the block
+        if dist > st.s(6):
             nx = min(max(x, rect[0]), rect[2])
             ny = min(max(y, rect[1]), rect[3])
-            d.line((x, y, nx, ny), fill=block.fg if not block.emergency else block.bg, width=1)
+            d.line((x, y, nx, ny), fill=block.fg if not block.emergency else block.bg, width=line_w)
         block.draw(d, rect[0], rect[1])
         placed.append(rect)
 
     # ---- overlays
-    bold = fonts.font("sans_bold", 20)
+    bold = fonts.font("sans_bold", st.s(20))
     label = data.corner_label
-    w = bold.getlength(label)
-    d.rectangle((0, SIZE - 32, w + 16, SIZE), fill=rgb(theme.map_bg), outline=ring_c)
-    d.text((8, SIZE - 29), label, font=bold, fill=rgb(theme.target_fg))
+    box_h = st.s(32)
+    d.rectangle((0, size - box_h, bold.getlength(label) + st.s(16), size), fill=c.map_bg, outline=c.map_rings,
+                width=line_w)
+    d.text((st.s(8), size - box_h + st.s(3)), label, font=bold, fill=c.target_fg)
 
-    tiny = fonts.font("sans", 11)
-    d.text((4, 3), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else ""), font=tiny,
-           fill=rgb(theme.emergency_bg) if data.stale else ring_c)
+    tiny = fonts.font("sans", st.s(11))
+    stale_col = c.emergency_bg if not st.pal.greyscale else c.target_fg
+    d.text((st.s(4), st.s(3)), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else ""), font=tiny,
+           fill=stale_col if data.stale else c.map_rings)
     rtxt = f"R {radius_u:g} {data.radius_unit.upper()}  ·  {len(data.aircraft)} ac"
-    d.text((SIZE - 4 - tiny.getlength(rtxt), 3), rtxt, font=tiny, fill=ring_c)
+    d.text((size - st.s(4) - tiny.getlength(rtxt), st.s(3)), rtxt, font=tiny, fill=c.map_rings)
     credit = "© OpenStreetMap · adsb.lol"
-    d.text((SIZE - 4 - tiny.getlength(credit), SIZE - 15), credit, font=tiny, fill=ring_c)
+    d.text((size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
     return img

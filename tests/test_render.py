@@ -8,7 +8,9 @@ from yaft.app import App
 from yaft.providers.aircraft import Aircraft
 from yaft.providers.http import FixtureHttp
 from yaft.providers.weather import Alert
-from yaft.render.palette import COLOURS
+from yaft.render.palette import E6, GREY16
+
+COLOURS = E6.colours
 from yaft.render.screen import render
 
 F = Path(__file__).parent / "fixtures"
@@ -51,7 +53,7 @@ def test_emergency_and_alert_render(app):
     data.map.full.add(em.hex)
     data.panel.alerts = [Alert("Winter Storm Warning", "Severe", "", NOW + dt.timedelta(hours=6))]
     data.panel.alert_level = "severe"
-    img = render(data, app.cfg.theme)
+    img = render(data, app.cfg)
     # the clock box turns red and the emergency label is red
     assert img.getpixel((790, 5)) == COLOURS["red"]
     reds_on_map = sum(1 for x in range(0, 480, 2) for y in range(0, 480, 2) if img.getpixel((x, y)) == COLOURS["red"])
@@ -61,7 +63,7 @@ def test_emergency_and_alert_render(app):
 def test_clock_unsynced_shows_dashes(app):
     data = app.gather(None)
     assert data.panel.clock is None
-    render(data, app.cfg.theme)  # must not raise
+    render(data, app.cfg)  # must not raise
 
 
 def test_home_stop_uses_nearby_basemap(app):
@@ -69,3 +71,18 @@ def test_home_stop_uses_nearby_basemap(app):
     assert app.scheduler.current.key == "HOME"
     d = app.gather(NOW)
     assert d.map.layer is not None and d.map.corner_label == "HOME"
+
+
+@pytest.mark.parametrize("profile,orientation,size,palette", [
+    ("e6_7in3", "portrait", (480, 800), E6),
+    ("grey16_10in3", "landscape", (1872, 1404), GREY16),
+    ("grey16_10in3", "portrait", (1404, 1872), GREY16),
+])
+def test_profiles_and_orientations(profile, orientation, size, palette):
+    from yaft.render.screen import to_native
+    cfg = config.load(F / "config.toml", F / "secrets.toml", {"profile": profile, "orientation": orientation})
+    app = App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW)
+    img = app.render_frame(NOW)
+    assert img.size == size
+    assert set(c for _, c in img.getcolors(1 << 22)) <= set(palette.colours.values())
+    assert to_native(img, cfg).size == (cfg.profile.width, cfg.profile.height)

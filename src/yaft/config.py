@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from .render.palette import COLOURS, contrast_ratio
+from .render.palette import PROFILES, Profile
 
 FACINGS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 SEVERITIES = ["Minor", "Moderate", "Severe", "Extreme"]
@@ -22,6 +22,9 @@ class ConfigError(Exception):
 
 @dataclass
 class DisplayConfig:
+    profile: str = "e6_7in3"
+    orientation: str = "landscape"
+    flip: bool = False
     driver: str = "png"
     png_path: str = "out/yaft.png"
     min_refresh: int = 180
@@ -102,28 +105,28 @@ class AerodromesConfig:
 
 @dataclass
 class Theme:
-    clock_bg: str = "black"
-    clock_fg: str = "white"
-    clock_bg_severe: str = "red"
-    clock_fg_severe: str = "white"
-    clock_bg_moderate: str = "yellow"
-    clock_fg_moderate: str = "black"
-    panel_bg: str = "white"
-    panel_fg: str = "black"
-    heading_fg: str = "blue"
-    alert_bg: str = "red"
-    alert_fg: str = "white"
-    map_bg: str = "black"
-    map_water: str = "blue"
-    map_roads: str = "yellow"
-    map_runways: str = "white"
-    map_rings: str = "green"
-    target_fg: str = "white"
-    target_reduced_fg: str = "green"
-    chip_bg: str = "white"
-    chip_fg: str = "black"
-    emergency_bg: str = "red"
-    emergency_fg: str = "white"
+    clock_bg: str = ""
+    clock_fg: str = ""
+    clock_bg_severe: str = ""
+    clock_fg_severe: str = ""
+    clock_bg_moderate: str = ""
+    clock_fg_moderate: str = ""
+    panel_bg: str = ""
+    panel_fg: str = ""
+    heading_fg: str = ""
+    alert_bg: str = ""
+    alert_fg: str = ""
+    map_bg: str = ""
+    map_water: str = ""
+    map_roads: str = ""
+    map_runways: str = ""
+    map_rings: str = ""
+    target_fg: str = ""
+    target_reduced_fg: str = ""
+    chip_bg: str = ""
+    chip_fg: str = ""
+    emergency_bg: str = ""
+    emergency_fg: str = ""
     datablock_font_size: int = 12
     compass_ticks: bool = True
 
@@ -155,6 +158,10 @@ class Config:
     @property
     def cache_dir(self) -> Path:
         return self.path(self.config.cache_dir)
+
+    @property
+    def profile(self) -> Profile:
+        return PROFILES[self.config.display.profile]
 
 
 # --------------------------------------------------------------------------
@@ -268,7 +275,13 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     _choice(problems, "config", "alert_min_severity", g.alert_min_severity, SEVERITIES)
 
     d = g.display
+    _choice(problems, "config.display", "profile", d.profile, list(PROFILES))
+    _choice(problems, "config.display", "orientation", d.orientation, ["landscape", "portrait"])
     _choice(problems, "config.display", "driver", d.driver, ["png", "epd7in3e"])
+    profile = PROFILES.get(d.profile, PROFILES["e6_7in3"])
+    if d.profile in PROFILES and d.driver not in profile.drivers:
+        problems.append(f"[config.display] driver {d.driver!r} doesn't work with profile {d.profile!r} "
+                        f"(use one of: {', '.join(map(repr, profile.drivers))})")
     if d.min_refresh < 30:
         problems.append("[config.display] `min_refresh` must be at least 30 seconds")
     if d.expected_refresh_seconds < 0:
@@ -298,9 +311,18 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     if aerodromes.show_home_airspace:
         _check_stop(aerodromes.home, "aerodromes.home", d.min_refresh, problems)
 
+    pal = profile.palette
     colour_fields = [f.name for f in fields(Theme) if isinstance(getattr(Theme(), f.name), str)]
     for name in colour_fields:
-        _choice(problems, "theme", name, getattr(theme, name), list(COLOURS))
+        value = getattr(theme, name)
+        if not value:
+            setattr(theme, name, pal.default_theme[name])
+        elif value not in pal.colours:
+            simple = [c for c in pal.colours if not c[-1].isdigit()]
+            problems.append(f"[theme] `{name}` is {value!r}, which the {profile.name} panel can't show; "
+                            f"use one of {', '.join(map(repr, simple))}"
+                            + (" (or grey0-grey15)" if pal.greyscale else "")
+                            + ", or delete the line to use the panel's default")
     if theme.datablock_font_size < 8:
         problems.append("[theme] `datablock_font_size` must be at least 8")
     if not problems:
@@ -313,9 +335,9 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         ]
         for fg, bg in pairs:
             cf, cb = getattr(theme, fg), getattr(theme, bg)
-            if cf == cb:
+            if pal.rgb(cf) == pal.rgb(cb):
                 problems.append(f"[theme] `{fg}` and `{bg}` are both {cf!r}, so the text would be invisible")
-            elif contrast_ratio(cf, cb) < 2.5:
+            elif pal.contrast_ratio(cf, cb) < 2.5:
                 warnings.append(f"[theme] {cf} `{fg}` on {cb} `{bg}` may be hard to read on e-paper")
 
     # ---- secrets
@@ -331,7 +353,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     return Config(general, aerodromes, theme, secrets, base_dir, warnings)
 
 
-def load(path: str | Path = "config.toml", secrets_path: str | Path | None = None) -> Config:
+def load(path: str | Path = "config.toml", secrets_path: str | Path | None = None,
+         display_overrides: dict | None = None) -> Config:
     path = Path(path)
     try:
         with open(path, "rb") as f:
@@ -340,6 +363,8 @@ def load(path: str | Path = "config.toml", secrets_path: str | Path | None = Non
         raise ConfigError([f"{path} not found (copy config.example.toml to {path.name})"]) from None
     except tomllib.TOMLDecodeError as e:
         raise ConfigError([f"{path} isn't valid TOML: {e}"]) from None
+    if display_overrides:
+        raw.setdefault("config", {}).setdefault("display", {}).update(display_overrides)
     sp = Path(secrets_path) if secrets_path else path.with_name("secrets.toml")
     raw_secrets = {}
     if sp.exists():

@@ -74,3 +74,22 @@ def test_scheduler_rotation_override_and_notams():
     assert s.next_notam(3) == (2, 3)
     assert s.next_notam(3) == (0, 3)
     assert s.next_notam(0) == (0, 0)
+
+
+def test_theme_colours_checked_against_panel_palette():
+    raw = example()
+    raw["config"]["display"]["profile"] = "grey16_10in3"
+    with pytest.raises(ConfigError, match="can't show"):
+        config.parse(raw)  # the example's theme uses E6 colours like "red"
+    del raw["theme"]
+    raw["theme"] = {"map_bg": "grey3"}
+    c = config.parse(raw)
+    assert c.theme.map_bg == "grey3" and c.theme.clock_bg == "black"  # rest from the panel defaults
+
+
+def test_driver_must_suit_profile():
+    raw = example()
+    raw["config"]["display"].update(profile="grey16_10in3", driver="epd7in3e")
+    del raw["theme"]
+    with pytest.raises(ConfigError, match="doesn't work with profile"):
+        config.parse(raw)

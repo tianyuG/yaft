@@ -19,6 +19,24 @@ Yet Another Flight Tracker: an ATC-style radar and airport information board for
 └──────────────────────────────┴──────────────────┘
 ```
 
+## Screens
+
+`[config.display] profile` picks the panel and `orientation` the mounting:
+
+| profile | panel | colours |
+|---|---|---|
+| `e6_7in3` | PhotoPainter 7.3" E6, 800×480 | black, white, red, yellow, green, blue |
+| `grey16_10in3` | Waveshare 10.3" IT8951, 1872×1404 (PNG output only so far) | 16 greys |
+
+Landscape puts the map on the left and the panel on the right. Portrait puts the map on top
+and the panel underneath, in columns. Text scales with the panel's pixel density, and theme
+colours not set in `[theme]` come from the panel's defaults. To try a profile without
+editing the config:
+
+```bash
+.venv/bin/python -m yaft render --fixtures --profile grey16_10in3 --orientation portrait -o out/grey.png
+```
+
 ## How it works
 
 - **Redraw cadence.** The panel has no partial refresh: every update is a ~12 s full-screen
@@ -108,4 +126,6 @@ tests/fixtures/      recorded responses for offline renders and tests
   ESP32 touch remote. Commands already go through `App.commands`, so a remote only needs to
   feed that queue.
 - **FAA NAS Status:** airport delays and airline events.
+- **10.3" IT8951 driver:** with partial refresh, so the clock can update every minute
+  without a full-screen flash.
 - **Countries besides the US:** weather, alert and geocoding providers.

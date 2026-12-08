@@ -32,10 +32,7 @@ class Epd7in3eDisplay(Display):
     def show(self, image: Image.Image) -> None:
         epd = self.epd
         if image.size != (epd.width, epd.height):
-            if image.size == (epd.height, epd.width):
-                image = image.rotate(90, expand=True)
-            else:
-                raise ValueError(f"image is {image.size}, panel is {(epd.width, epd.height)}")
+            raise ValueError(f"image is {image.size}, panel is {(epd.width, epd.height)}")
         # Wake, draw (a full ~12 s refresh), then put the panel back to sleep:
         # leaving it powered can damage e-paper over time.
         epd.init()

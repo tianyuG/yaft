@@ -26,7 +26,7 @@ from .providers.notam import FaaNotams
 from .providers.routes import Routes
 from .providers.weather import NWS, Alert
 from .render.model import MapData, PanelData, ScreenData
-from .render.screen import render
+from .render.screen import render, to_native
 from .scheduler import Scheduler, Stop
 from .timefmt import time_synced, zulu_offset
 from .zoom import Target
@@ -199,7 +199,7 @@ class App:
         return ScreenData(map_data, panel)
 
     def render_frame(self, clock_time: dt.datetime | None = None) -> Image.Image:
-        return render(self.gather(clock_time), self.cfg.theme)
+        return render(self.gather(clock_time), self.cfg)
 
     # ------------------------------------------------------------------ background checks
 
@@ -289,7 +289,7 @@ class App:
                     clock_time = done_at if (not d.require_time_sync or time_synced()) else None
                     try:
                         img = self.render_frame(clock_time)
-                        display.show(img)
+                        display.show(to_native(img, self.cfg) if display.native else img)
                     except Exception:  # noqa: BLE001
                         log.exception("redraw failed")
                     took = time.monotonic() - started

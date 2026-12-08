@@ -14,6 +14,7 @@ log = logging.getLogger(__name__)
 
 class PngDisplay(Display):
     name = "png"
+    native = False  # save the screen the way it is viewed
 
     def __init__(self, path: Path):
         self.path = path

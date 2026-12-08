@@ -17,9 +17,10 @@ FIXTURES = ROOT / "tests" / "fixtures"
 
 
 def _load(args) -> config_mod.Config:
+    over = {k: v for k in ("profile", "orientation") if (v := getattr(args, k, None))}
     if getattr(args, "fixtures", False):
-        return config_mod.load(FIXTURES / "config.toml", FIXTURES / "secrets.toml")
-    return config_mod.load(args.config)
+        return config_mod.load(FIXTURES / "config.toml", FIXTURES / "secrets.toml", over)
+    return config_mod.load(args.config, display_overrides=over)
 
 
 def _fixture_app(cfg):
@@ -129,6 +130,8 @@ def main(argv=None) -> int:
     sp.add_argument("-n", "--frames", type=int, default=1, help="render N successive frames (shows the rotation)")
     sp.add_argument("--stop", help="aerodrome identifier (or HOME) to start on")
     sp.add_argument("--fixtures", action="store_true", help="use recorded data in tests/fixtures (no network)")
+    sp.add_argument("--profile", help="override [config.display] profile, e.g. grey16_10in3")
+    sp.add_argument("--orientation", choices=["landscape", "portrait"], help="override [config.display] orientation")
     sp.set_defaults(func=cmd_render)
 
     sp = sub.add_parser("prefetch", help="download airport data and map outlines into the cache")
