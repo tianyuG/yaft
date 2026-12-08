@@ -1,0 +1,20 @@
+# systemd unit for yaft. deploy/install.sh fills in @USER@ and @DIR@.
+[Unit]
+Description=yaft flight tracker display
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+SupplementaryGroups=spi gpio i2c
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/.venv/bin/python -m yaft run --config @DIR@/config.toml
+Restart=on-failure
+RestartSec=30
+# Python logs go to the journal (kept in RAM if install.sh --volatile-journal was used).
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

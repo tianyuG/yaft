@@ -1,0 +1,15 @@
+{
+ "_comment": "SAMPLE data in the USGS GeoJSON feed shape, made up for tests. Not real earthquakes.",
+ "type": "FeatureCollection",
+ "features": [
+  {"type": "Feature", "id": "sample_big_near",
+   "properties": {"mag": 5.8, "place": "SAMPLE 20 km W of Somewhere, Virginia", "time": 1796690000000, "mmi": 6.6, "cdi": 5.2, "type": "earthquake"},
+   "geometry": {"type": "Point", "coordinates": [-80.6, 37.4, 8.0]}},
+  {"type": "Feature", "id": "sample_small",
+   "properties": {"mag": 3.1, "place": "SAMPLE small quake", "time": 1796690000000, "mmi": null, "cdi": null, "type": "earthquake"},
+   "geometry": {"type": "Point", "coordinates": [-79.9, 37.3, 5.0]}},
+  {"type": "Feature", "id": "sample_far",
+   "properties": {"mag": 7.0, "place": "SAMPLE far away", "time": 1796690000000, "mmi": 8.0, "cdi": null, "type": "earthquake"},
+   "geometry": {"type": "Point", "coordinates": [139.7, 35.7, 30.0]}}
+ ]
+}

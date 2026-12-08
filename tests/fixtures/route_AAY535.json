@@ -1,0 +1,39 @@
+{
+ "response": {
+  "flightroute": {
+   "callsign": "AAY535",
+   "callsign_icao": "AAY535",
+   "callsign_iata": "G4535",
+   "airline": {
+    "name": "Allegiant Air",
+    "icao": "AAY",
+    "iata": "G4",
+    "country": "United States",
+    "country_iso": "US",
+    "callsign": "ALLEGIANT"
+   },
+   "origin": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 9,
+    "iata_code": "FLL",
+    "icao_code": "KFLL",
+    "latitude": 26.0726,
+    "longitude": -80.1527,
+    "municipality": "Fort Lauderdale",
+    "name": "Fort Lauderdale Hollywood International Airport"
+   },
+   "destination": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 896,
+    "iata_code": "CVG",
+    "icao_code": "KCVG",
+    "latitude": 39.0488,
+    "longitude": -84.6678,
+    "municipality": "Cincinnati / Covington",
+    "name": "Cincinnati Northern Kentucky International Airport"
+   }
+  }
+ }
+}

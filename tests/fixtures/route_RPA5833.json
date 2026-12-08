@@ -1,0 +1,39 @@
+{
+ "response": {
+  "flightroute": {
+   "callsign": "RPA5833",
+   "callsign_icao": "RPA5833",
+   "callsign_iata": "RW5833",
+   "airline": {
+    "name": "Republic Airlines",
+    "icao": "RPA",
+    "iata": "RW",
+    "country": "United States",
+    "country_iso": "US",
+    "callsign": "BRICKYARD"
+   },
+   "origin": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 13,
+    "iata_code": "JFK",
+    "icao_code": "KJFK",
+    "latitude": 40.6398,
+    "longitude": -73.7789,
+    "municipality": "New York",
+    "name": "John F Kennedy International Airport"
+   },
+   "destination": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 1203,
+    "iata_code": "PIT",
+    "icao_code": "KPIT",
+    "latitude": 40.4915,
+    "longitude": -80.2329,
+    "municipality": "Pittsburgh",
+    "name": "Pittsburgh International Airport"
+   }
+  }
+ }
+}

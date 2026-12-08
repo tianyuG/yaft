@@ -1,0 +1,351 @@
+"""Load and validate config.toml / secrets.toml into plain dataclasses."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+from .render.palette import COLOURS, contrast_ratio
+
+FACINGS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
+SEVERITIES = ["Minor", "Moderate", "Severe", "Extreme"]
+
+
+class ConfigError(Exception):
+    def __init__(self, problems: list[str]):
+        self.problems = problems
+        super().__init__("\n".join(f"  - {p}" for p in problems))
+
+
+@dataclass
+class DisplayConfig:
+    driver: str = "png"
+    png_path: str = "out/yaft.png"
+    min_refresh: int = 180
+    expected_refresh_seconds: float = 15
+    require_time_sync: bool = True
+
+
+@dataclass
+class AircraftConfig:
+    source: str = "readsb"
+    url: str = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
+    routes: bool = True
+    poll_interval: int = 30
+    redraw_on_emergency: bool = True
+
+
+@dataclass
+class EarthquakeConfig:
+    enabled: bool = False
+    min_magnitude: float = 5.5
+    airport_radius: float = 150
+    home_radius: float = 1000
+    override_minutes: int = 120
+
+
+@dataclass
+class ButtonsConfig:
+    next_gpio: int = -1
+    previous_gpio: int = -1
+
+
+@dataclass
+class GeneralConfig:
+    location: str = ""
+    latitude: float | None = None
+    longitude: float | None = None
+    region: str = "US"
+    contact: str = ""
+    facing: str = "S"
+    map_up: str = "north"
+    clock_24h: bool = True
+    units_temp: str = "F"
+    units_wind: str = "kt"
+    metar_style: str = "raw"
+    notam_overflow: str = "truncate"
+    alert_min_severity: str = "Moderate"
+    cache_dir: str = "cache"
+    display: DisplayConfig = field(default_factory=DisplayConfig)
+    aircraft: AircraftConfig = field(default_factory=AircraftConfig)
+    earthquake: EarthquakeConfig = field(default_factory=EarthquakeConfig)
+    buttons: ButtonsConfig = field(default_factory=ButtonsConfig)
+
+
+@dataclass
+class StopSettings:
+    """Timing and zoom settings shared by aerodromes and the home stop."""
+
+    duration: int = 1800
+    refresh: int = 300
+    min_radius: float = 10
+    max_radius: float = 50
+    min_aircraft: int = 3
+    max_aircraft: int = 6
+
+
+@dataclass
+class AerodromeConfig(StopSettings):
+    identifier: str = ""
+
+
+@dataclass
+class AerodromesConfig:
+    radius_unit: str = "nm"
+    show_home_airspace: bool = False
+    home: StopSettings = field(default_factory=lambda: StopSettings(duration=900, max_radius=40))
+    watch: list[AerodromeConfig] = field(default_factory=list)
+
+
+@dataclass
+class Theme:
+    clock_bg: str = "black"
+    clock_fg: str = "white"
+    clock_bg_severe: str = "red"
+    clock_fg_severe: str = "white"
+    clock_bg_moderate: str = "yellow"
+    clock_fg_moderate: str = "black"
+    panel_bg: str = "white"
+    panel_fg: str = "black"
+    heading_fg: str = "blue"
+    alert_bg: str = "red"
+    alert_fg: str = "white"
+    map_bg: str = "black"
+    map_water: str = "blue"
+    map_roads: str = "yellow"
+    map_runways: str = "white"
+    map_rings: str = "green"
+    target_fg: str = "white"
+    target_reduced_fg: str = "green"
+    chip_bg: str = "white"
+    chip_fg: str = "black"
+    emergency_bg: str = "red"
+    emergency_fg: str = "white"
+    datablock_font_size: int = 12
+    compass_ticks: bool = True
+
+
+@dataclass
+class Secrets:
+    faa_client_id: str = ""
+    faa_client_secret: str = ""
+    faa_url: str = "https://external-api.faa.gov/notamapi/v1/notams"
+
+    @property
+    def has_faa(self) -> bool:
+        return bool(self.faa_client_id and self.faa_client_secret)
+
+
+@dataclass
+class Config:
+    config: GeneralConfig
+    aerodromes: AerodromesConfig
+    theme: Theme
+    secrets: Secrets
+    base_dir: Path = Path(".")
+    warnings: list[str] = field(default_factory=list)
+
+    def path(self, p: str) -> Path:
+        q = Path(p).expanduser()
+        return q if q.is_absolute() else self.base_dir / q
+
+    @property
+    def cache_dir(self) -> Path:
+        return self.path(self.config.cache_dir)
+
+
+# --------------------------------------------------------------------------
+# building dataclasses from dicts, collecting every problem rather than the first
+
+
+def _build(cls, data: Any, where: str, problems: list[str]):
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        problems.append(f"[{where}] should be a table of settings")
+        return cls()
+    known = {f.name: f for f in fields(cls)}
+    kwargs = {}
+    for key, value in data.items():
+        if key not in known:
+            problems.append(f"[{where}] unknown setting `{key}`")
+            continue
+        f = known[key]
+        default = getattr(cls(), key)
+        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, ButtonsConfig, StopSettings)):
+            kwargs[key] = _build(type(default), value, f"{where}.{key}", problems)
+            continue
+        if isinstance(default, list):
+            kwargs[key] = value
+            continue
+        expected = type(default) if default is not None else float
+        if expected is float and isinstance(value, int) and not isinstance(value, bool):
+            value = float(value)
+        if expected is bool and not isinstance(value, bool):
+            problems.append(f"[{where}] `{key}` should be true or false, not {value!r}")
+            continue
+        if expected in (int, float) and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            problems.append(f"[{where}] `{key}` should be a number, not {value!r}")
+            continue
+        if expected is int and isinstance(value, float):
+            if not value.is_integer():
+                problems.append(f"[{where}] `{key}` should be a whole number, not {value!r}")
+                continue
+            value = int(value)
+        if expected is str and not isinstance(value, str):
+            problems.append(f"[{where}] `{key}` should be text in quotes, not {value!r}")
+            continue
+        kwargs[key] = value
+    return cls(**kwargs)
+
+
+def _choice(problems, where, key, value, allowed):
+    if value not in allowed:
+        problems.append(f"[{where}] `{key}` is {value!r}; it should be one of: {', '.join(map(repr, allowed))}")
+
+
+def _check_stop(s: StopSettings, where: str, min_refresh: int, problems: list[str]):
+    if s.duration <= 0:
+        problems.append(f"[{where}] `duration` must be more than 0")
+    if s.refresh < min_refresh:
+        problems.append(f"[{where}] `refresh` ({s.refresh}) must be at least [config.display] `min_refresh` ({min_refresh})")
+    if s.refresh >= s.duration:
+        problems.append(f"[{where}] `refresh` ({s.refresh}) must be shorter than `duration` ({s.duration})")
+    if s.min_radius <= 0:
+        problems.append(f"[{where}] `min_radius` must be more than 0")
+    if s.max_radius < s.min_radius:
+        problems.append(f"[{where}] `max_radius` ({s.max_radius}) must be at least `min_radius` ({s.min_radius})")
+    if s.min_aircraft < 0:
+        problems.append(f"[{where}] `min_aircraft` can't be negative")
+    if s.max_aircraft < 1:
+        problems.append(f"[{where}] `max_aircraft` must be at least 1")
+
+
+def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")) -> Config:
+    problems: list[str] = []
+    warnings: list[str] = []
+    for key in raw:
+        if key not in ("config", "aerodromes", "theme"):
+            problems.append(f"unknown section [{key}]")
+
+    general = _build(GeneralConfig, raw.get("config"), "config", problems)
+
+    aero_raw = dict(raw.get("aerodromes") or {})
+    watch_raw = aero_raw.pop("watch", [])
+    aerodromes = _build(AerodromesConfig, aero_raw, "aerodromes", problems)
+    if not isinstance(watch_raw, list):
+        problems.append("[[aerodromes.watch]] should be written as one or more [[aerodromes.watch]] blocks")
+        watch_raw = []
+    for i, w in enumerate(watch_raw):
+        a = _build(AerodromeConfig, w, f"aerodromes.watch #{i + 1}", problems)
+        a.identifier = a.identifier.strip().upper()
+        aerodromes.watch.append(a)
+
+    theme = _build(Theme, raw.get("theme"), "theme", problems)
+
+    # ---- value checks
+    g = general
+    if g.latitude is None and g.longitude is None and not g.location.strip():
+        problems.append("[config] set `location` (or `latitude` and `longitude`)")
+    if (g.latitude is None) != (g.longitude is None):
+        problems.append("[config] set both `latitude` and `longitude`, or neither")
+    if g.latitude is not None and not -90 <= g.latitude <= 90:
+        problems.append("[config] `latitude` must be between -90 and 90")
+    if g.longitude is not None and not -180 <= g.longitude <= 180:
+        problems.append("[config] `longitude` must be between -180 and 180")
+    _choice(problems, "config", "region", g.region, ["US"])
+    g.facing = g.facing.upper()
+    _choice(problems, "config", "facing", g.facing, list(FACINGS))
+    _choice(problems, "config", "map_up", g.map_up, ["north", "viewer"])
+    g.units_temp = g.units_temp.upper()
+    _choice(problems, "config", "units_temp", g.units_temp, ["F", "C"])
+    _choice(problems, "config", "units_wind", g.units_wind, ["kt", "mph", "kmh"])
+    _choice(problems, "config", "metar_style", g.metar_style, ["raw", "decoded"])
+    _choice(problems, "config", "notam_overflow", g.notam_overflow, ["truncate", "shrink"])
+    _choice(problems, "config", "alert_min_severity", g.alert_min_severity, SEVERITIES)
+
+    d = g.display
+    _choice(problems, "config.display", "driver", d.driver, ["png", "epd7in3e"])
+    if d.min_refresh < 30:
+        problems.append("[config.display] `min_refresh` must be at least 30 seconds")
+    if d.expected_refresh_seconds < 0:
+        problems.append("[config.display] `expected_refresh_seconds` can't be negative")
+
+    a = g.aircraft
+    _choice(problems, "config.aircraft", "source", a.source, ["readsb"])
+    if a.poll_interval < 5:
+        problems.append("[config.aircraft] `poll_interval` must be at least 5 seconds")
+
+    q = g.earthquake
+    if q.override_minutes <= 0:
+        problems.append("[config.earthquake] `override_minutes` must be more than 0")
+
+    _choice(problems, "aerodromes", "radius_unit", aerodromes.radius_unit, ["nm", "mi", "km"])
+    if not aerodromes.watch and not aerodromes.show_home_airspace:
+        problems.append("add at least one [[aerodromes.watch]] block, or set `show_home_airspace = true`")
+    seen = set()
+    for i, w in enumerate(aerodromes.watch):
+        where = f"aerodromes.watch #{i + 1}" + (f" ({w.identifier})" if w.identifier else "")
+        if not w.identifier:
+            problems.append(f"[{where}] `identifier` is missing")
+        elif w.identifier in seen:
+            warnings.append(f"[{where}] `{w.identifier}` is listed more than once")
+        seen.add(w.identifier)
+        _check_stop(w, where, d.min_refresh, problems)
+    if aerodromes.show_home_airspace:
+        _check_stop(aerodromes.home, "aerodromes.home", d.min_refresh, problems)
+
+    colour_fields = [f.name for f in fields(Theme) if isinstance(getattr(Theme(), f.name), str)]
+    for name in colour_fields:
+        _choice(problems, "theme", name, getattr(theme, name), list(COLOURS))
+    if theme.datablock_font_size < 8:
+        problems.append("[theme] `datablock_font_size` must be at least 8")
+    if not problems:
+        pairs = [
+            ("clock_fg", "clock_bg"), ("clock_fg_severe", "clock_bg_severe"),
+            ("clock_fg_moderate", "clock_bg_moderate"), ("panel_fg", "panel_bg"),
+            ("heading_fg", "panel_bg"), ("alert_fg", "alert_bg"), ("target_fg", "map_bg"),
+            ("target_reduced_fg", "map_bg"), ("chip_fg", "chip_bg"), ("emergency_fg", "emergency_bg"),
+            ("map_rings", "map_bg"),
+        ]
+        for fg, bg in pairs:
+            cf, cb = getattr(theme, fg), getattr(theme, bg)
+            if cf == cb:
+                problems.append(f"[theme] `{fg}` and `{bg}` are both {cf!r}, so the text would be invisible")
+            elif contrast_ratio(cf, cb) < 2.5:
+                warnings.append(f"[theme] {cf} `{fg}` on {cb} `{bg}` may be hard to read on e-paper")
+
+    # ---- secrets
+    s = (raw_secrets or {}).get("faa_notam") or {}
+    secrets = Secrets(
+        faa_client_id=os.environ.get("YAFT_FAA_CLIENT_ID", s.get("client_id", "")),
+        faa_client_secret=os.environ.get("YAFT_FAA_CLIENT_SECRET", s.get("client_secret", "")),
+        faa_url=s.get("url", Secrets.faa_url),
+    )
+
+    if problems:
+        raise ConfigError(problems)
+    return Config(general, aerodromes, theme, secrets, base_dir, warnings)
+
+
+def load(path: str | Path = "config.toml", secrets_path: str | Path | None = None) -> Config:
+    path = Path(path)
+    try:
+        with open(path, "rb") as f:
+            raw = tomllib.load(f)
+    except FileNotFoundError:
+        raise ConfigError([f"{path} not found (copy config.example.toml to {path.name})"]) from None
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError([f"{path} isn't valid TOML: {e}"]) from None
+    sp = Path(secrets_path) if secrets_path else path.with_name("secrets.toml")
+    raw_secrets = {}
+    if sp.exists():
+        try:
+            with open(sp, "rb") as f:
+                raw_secrets = tomllib.load(f)
+        except tomllib.TOMLDecodeError as e:
+            raise ConfigError([f"{sp} isn't valid TOML: {e}"]) from None
+    return parse(raw, raw_secrets, path.resolve().parent)

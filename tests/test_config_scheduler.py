@@ -1,0 +1,76 @@
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from yaft import config
+from yaft.config import ConfigError, StopSettings
+from yaft.scheduler import Scheduler, Stop
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def example():
+    return tomllib.loads((ROOT / "config.example.toml").read_text())
+
+
+def test_example_config_is_valid():
+    c = config.parse(example())
+    assert c.aerodromes.watch[0].identifier == "KROA"
+    assert c.warnings == []
+
+
+def test_problems_are_all_reported():
+    raw = example()
+    raw["config"]["facing"] = "UP"
+    raw["aerodromes"]["watch"][0]["refresh"] = 60
+    raw["theme"]["clock_fg"] = "purple"
+    raw["theme"]["bogus"] = 1
+    with pytest.raises(ConfigError) as e:
+        config.parse(raw)
+    text = str(e.value)
+    assert "facing" in text and "refresh" in text and "purple" in text and "bogus" in text
+
+
+def test_refresh_must_be_shorter_than_duration():
+    raw = example()
+    raw["aerodromes"]["watch"][0]["duration"] = 200
+    with pytest.raises(ConfigError, match="shorter than `duration`"):
+        config.parse(raw)
+
+
+def test_low_contrast_warns():
+    raw = example()
+    raw["theme"]["panel_fg"] = "yellow"
+    c = config.parse(raw)
+    assert any("panel_fg" in w for w in c.warnings)
+
+
+def test_secrets_from_file():
+    c = config.parse(example(), {"faa_notam": {"client_id": "a", "client_secret": "b"}})
+    assert c.secrets.has_faa
+
+
+def stop(key, duration=100, refresh=50):
+    return Stop(key, "aerodrome", 0, 0, StopSettings(duration=duration, refresh=refresh), 50, 10)
+
+
+def test_scheduler_rotation_override_and_notams():
+    s = Scheduler([stop("A"), stop("B")], now=0)
+    assert s.current.key == "A"
+    assert not s.tick(50)
+    assert s.tick(100) and s.current.key == "B"
+    s.step(+1, 110)
+    assert s.current.key == "A"
+    s.step(-1, 120)
+    assert s.current.key == "B"
+    eq = stop("EQ")
+    s.start_override(eq, until=500, now=130)
+    assert s.current.key == "EQ"
+    assert not s.tick(400)
+    assert s.tick(500) and s.current.key == "B"
+    assert s.next_notam(3) == (0, 3)
+    assert s.next_notam(3) == (1, 3)
+    assert s.next_notam(3) == (2, 3)
+    assert s.next_notam(3) == (0, 3)
+    assert s.next_notam(0) == (0, 0)

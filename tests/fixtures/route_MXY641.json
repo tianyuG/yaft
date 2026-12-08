@@ -1,0 +1,39 @@
+{
+ "response": {
+  "flightroute": {
+   "callsign": "MXY641",
+   "callsign_icao": "MXY641",
+   "callsign_iata": "MX641",
+   "airline": {
+    "name": "Breeze Airways",
+    "icao": "MXY",
+    "iata": "MX",
+    "country": "United States",
+    "country_iso": "US",
+    "callsign": "Moxy"
+   },
+   "origin": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 312,
+    "iata_code": "IAD",
+    "icao_code": "KIAD",
+    "latitude": 38.9445,
+    "longitude": -77.4558,
+    "municipality": "Washington",
+    "name": "Washington Dulles International Airport"
+   },
+   "destination": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 297,
+    "iata_code": "OGS",
+    "icao_code": "KOGS",
+    "latitude": 44.6819,
+    "longitude": -75.4655,
+    "municipality": "Ogdensburg",
+    "name": "Ogdensburg International Airport"
+   }
+  }
+ }
+}

@@ -1,0 +1,71 @@
+import datetime as dt
+from pathlib import Path
+
+import pytest
+
+from yaft import config
+from yaft.app import App
+from yaft.providers.aircraft import Aircraft
+from yaft.providers.http import FixtureHttp
+from yaft.providers.weather import Alert
+from yaft.render.palette import COLOURS
+from yaft.render.screen import render
+
+F = Path(__file__).parent / "fixtures"
+NOW = dt.datetime(2026, 12, 7, 20, 24, tzinfo=dt.timezone(dt.timedelta(hours=-5)))
+
+
+@pytest.fixture
+def app():
+    cfg = config.load(F / "config.toml", F / "secrets.toml")
+    return App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW)
+
+
+def test_fixture_frame_uses_only_panel_colours(app):
+    img = app.render_frame(NOW)
+    assert img.size == (800, 480)
+    assert set(c for _, c in img.getcolors(1 << 20)) <= set(COLOURS.values())
+
+
+def test_frames_are_deterministic(tmp_path):
+    def one():
+        cfg = config.load(F / "config.toml", F / "secrets.toml")
+        a = App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW)
+        return a.render_frame(NOW).tobytes()
+    assert one() == one()
+
+
+def test_notam_pages_advance(app):
+    seen = []
+    for _ in range(4):
+        d = app.gather(NOW)
+        seen.append((d.panel.notam_index, d.panel.notam_count))
+    assert seen == [(0, 3), (1, 3), (2, 3), (0, 3)]
+
+
+def test_emergency_and_alert_render(app):
+    data = app.gather(NOW)
+    em = Aircraft("e00001", data.map.center[0] + 0.05, data.map.center[1], callsign="TST123", type="B738",
+                  squawk="7700", altitude_ft=12000, ground_speed_kt=280, track_deg=90)
+    data.map.aircraft.append(em)
+    data.map.full.add(em.hex)
+    data.panel.alerts = [Alert("Winter Storm Warning", "Severe", "", NOW + dt.timedelta(hours=6))]
+    data.panel.alert_level = "severe"
+    img = render(data, app.cfg.theme)
+    # the clock box turns red and the emergency label is red
+    assert img.getpixel((790, 5)) == COLOURS["red"]
+    reds_on_map = sum(1 for x in range(0, 480, 2) for y in range(0, 480, 2) if img.getpixel((x, y)) == COLOURS["red"])
+    assert reds_on_map > 50
+
+
+def test_clock_unsynced_shows_dashes(app):
+    data = app.gather(None)
+    assert data.panel.clock is None
+    render(data, app.cfg.theme)  # must not raise
+
+
+def test_home_stop_uses_nearby_basemap(app):
+    app.scheduler.step(+1, 0)
+    assert app.scheduler.current.key == "HOME"
+    d = app.gather(NOW)
+    assert d.map.layer is not None and d.map.corner_label == "HOME"

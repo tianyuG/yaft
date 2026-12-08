@@ -1,0 +1,300 @@
+# =============================================================================
+#  yaft (Yet Another Flight Tracker) configuration
+#
+#  Copy this file to `config.toml` and edit it. Every setting is described by
+#  the comment block directly above it. Lines starting with `#` are comments.
+#
+#  Check your edits with:   python -m yaft check-config
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+#  [config]: general settings
+# -----------------------------------------------------------------------------
+[config]
+
+# Where you are. Used for the clock's weather, weather alerts and (optionally)
+# the "home airspace" map. Any of these formats work:
+#   full address:            "1 Main St, Roanoke, VA 24011, USA"
+#   town + state (US):       "Roanoke, VA, USA"
+#   postal code + country:   "24011, US"
+# The result is looked up once and cached in the cache directory.
+location = "Roanoke, VA, USA"
+
+# Optional: skip the lookup above by giving coordinates directly (decimal
+# degrees; south and west are negative). Delete or comment out to use `location`.
+# latitude = 37.2710
+# longitude = -79.9414
+
+# Which country's weather and alert services to use. Only "US" (National
+# Weather Service) is supported right now.
+region = "US"
+
+# A way for public data services (NWS, OpenStreetMap) to contact you if your
+# device misbehaves. Their usage policies ask for this. It is sent in the
+# User-Agent header of requests to those services. An email or website works.
+# Leave empty to send a generic User-Agent.
+contact = ""
+
+# The compass direction the front of the screen faces (N, NE, E, SE, S, SW,
+# W, NW). Someone looking at the screen is facing the opposite way.
+facing = "S"
+
+# Which way is "up" on the map:
+#   "north"  - north is always up, like a real ATC scope.
+#   "viewer" - rotate the map so that up is the direction a person looking at
+#              the screen is facing (the opposite of `facing`), so aircraft
+#              on the map line up with aircraft out the window.
+map_up = "north"
+
+# true = 24-hour clock (14:05). false = 12-hour clock (2:05 PM).
+clock_24h = true
+
+# Temperature unit for the weather: "F" or "C".
+units_temp = "F"
+
+# Wind speed unit for the weather: "kt", "mph" or "kmh".
+units_wind = "kt"
+
+# How to show the METAR (airport weather report):
+#   "raw"     - the report as published, e.g. "KROA 071854Z 24012KT 10SM FEW050 ..."
+#   "decoded" - one line per element: wind, visibility, sky, temp, pressure.
+metar_style = "raw"
+
+# What to do when a NOTAM is longer than the space available:
+#   "truncate" - cut it off and end with "…"
+#   "shrink"   - reduce the font size (down to a minimum) until it fits,
+#                then truncate if it still doesn't.
+notam_overflow = "truncate"
+
+# Minimum NWS alert severity that is shown and colours the clock box:
+# "Extreme", "Severe", "Moderate" or "Minor".
+alert_min_severity = "Moderate"
+
+# Folder for long-lived downloaded data (airport database, map outlines,
+# location lookups). Relative paths are relative to this config file.
+cache_dir = "cache"
+
+
+# -----------------------------------------------------------------------------
+#  [config.display]: the screen and how often it redraws
+# -----------------------------------------------------------------------------
+[config.display]
+
+# Where the picture goes:
+#   "png"      - write a PNG file (for trying things out on a computer)
+#   "epd7in3e" - the PhotoPainter's 7.3" E6 (Spectra 6) e-paper panel
+driver = "png"
+
+# For the "png" driver: the file to write. Relative to this config file.
+png_path = "out/yaft.png"
+
+# The fewest seconds allowed between two screen redraws. Each redraw makes the
+# whole panel flash for ~12 s and Waveshare recommends at least 180 s between
+# refreshes. Every aerodrome's `refresh` must be at least this.
+min_refresh = 180
+
+# Roughly how many seconds a redraw takes (drawing + panel refresh). The clock
+# is drawn showing the time at which the redraw *finishes*, and redraws are
+# timed to finish on the minute, so the clock is exact when it appears. yaft
+# measures this as it runs; this is the starting guess.
+expected_refresh_seconds = 15
+
+# Show "--:--" instead of the time until the system clock has been set over
+# the network (the Pi has no battery-backed clock unless the board's RTC is set
+# up). Only checked on Linux.
+require_time_sync = true
+
+
+# -----------------------------------------------------------------------------
+#  [config.aircraft]: where aircraft positions come from
+# -----------------------------------------------------------------------------
+[config.aircraft]
+
+# The feed type. "readsb" reads the readsb/tar1090 JSON format, which is used
+# both by the free online feeds (adsb.lol, airplanes.live, adsb.fi) and by a
+# local ADS-B receiver (readsb / dump1090-fa / tar1090 on this Pi).
+source = "readsb"
+
+# The feed URL. {lat}, {lon} and {radius} (nautical miles) are filled in.
+#   online (default): "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
+#   local receiver:   "http://localhost/tar1090/data/aircraft.json"
+url = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
+
+# Look up flight routes (e.g. RIC-ATL) for airline flights. Routes come from a
+# crowd-sourced database and are hidden when unknown or implausible.
+routes = true
+
+# How often, in seconds, to check aircraft between redraws. This draws nothing
+# on screen. It is how emergency squawks are noticed quickly.
+poll_interval = 30
+
+# When an aircraft starts squawking an emergency code (7500/7600/7700), redraw
+# early (still no sooner than `min_refresh` after the previous redraw).
+redraw_on_emergency = true
+
+
+# -----------------------------------------------------------------------------
+#  [config.earthquake]: optional earthquake override (US Geological Survey)
+#
+#  When enabled, a strong recent earthquake near an airport switches the map to
+#  that airport's airspace for a while and shows the quake in the alert area.
+# -----------------------------------------------------------------------------
+[config.earthquake]
+
+# true to turn the override on.
+enabled = false
+
+# Smallest magnitude that triggers the override.
+min_magnitude = 5.5
+
+# An airport must be within this distance of the epicentre (in the
+# `radius_unit` set under [aerodromes]). If several airports qualify, the
+# largest is chosen (large > medium > small), then the nearest to the quake.
+airport_radius = 150
+
+# Only consider quakes within this distance of your location (same unit).
+# 0 means anywhere in the world.
+home_radius = 1000
+
+# How many minutes to stay on the earthquake airspace view.
+override_minutes = 120
+
+
+# -----------------------------------------------------------------------------
+#  [config.buttons]: the PhotoPainter's push buttons (optional)
+#
+#  BCM GPIO numbers of the buttons. Check them against Waveshare's schematic or
+#  demo code for your board. Leave a value at -1 to disable that button.
+# -----------------------------------------------------------------------------
+[config.buttons]
+
+# Go to the next aerodrome.
+next_gpio = -1
+
+# Go to the previous aerodrome.
+previous_gpio = -1
+
+
+# -----------------------------------------------------------------------------
+#  [aerodromes]: which airspaces to show, in order
+# -----------------------------------------------------------------------------
+[aerodromes]
+
+# Unit for every radius below (and in [config.earthquake]): "nm" (nautical
+# miles, the aviation standard), "mi" (statute miles) or "km".
+radius_unit = "nm"
+
+# true adds a "home airspace" stop to the rotation: the same map, centred on
+# your `location` instead of an airport. The airport sections on the right
+# then show the nearest large or medium airport.
+show_home_airspace = false
+
+# Settings for the home airspace stop (same meaning as for an aerodrome below).
+[aerodromes.home]
+duration = 900
+refresh = 300
+min_radius = 10
+max_radius = 40
+min_aircraft = 3
+max_aircraft = 6
+
+# One [[aerodromes.watch]] block per aerodrome, shown in the order listed.
+# Copy the whole block to add another.
+[[aerodromes.watch]]
+
+# IATA (ROA) or ICAO (KROA) code of the aerodrome.
+identifier = "KROA"
+
+# Seconds to stay on this aerodrome before moving to the next.
+duration = 1800
+
+# Seconds between redraws while on this aerodrome. Each redraw shows the next
+# NOTAM and the next set of aircraft (see below). Must be at least
+# `min_refresh` and shorter than `duration`.
+refresh = 300
+
+# Zoom limits. The map starts at the smallest radius (doubling from
+# `min_radius`, up to `max_radius`) that holds at least `min_aircraft`
+# aircraft. Every aircraft inside the radius is drawn; at most `max_aircraft`
+# get the full label (callsign, type, route, altitude/speed/heading) and the
+# rest a short one. Each redraw gives full labels to aircraft that haven't had
+# one yet. Once every aircraft in range has had one, the map zooms out a step;
+# after `max_radius` it starts over.
+min_radius = 10
+max_radius = 50
+min_aircraft = 3
+max_aircraft = 6
+
+# [[aerodromes.watch]]
+# identifier = "KIAD"
+# duration = 1800
+# refresh = 300
+# min_radius = 15
+# max_radius = 60
+# min_aircraft = 4
+# max_aircraft = 6
+
+
+# -----------------------------------------------------------------------------
+#  [theme]: colours and text sizes
+#
+#  The E6 panel can only show these colours:
+#    "black", "white", "red", "yellow", "green", "blue"
+#  Avoid yellow on white and blue on black: they are hard to read on e-paper.
+# -----------------------------------------------------------------------------
+[theme]
+
+# Clock box (top right) normally.
+clock_bg = "black"
+clock_fg = "white"
+
+# Clock box while a Severe or Extreme alert is active.
+clock_bg_severe = "red"
+clock_fg_severe = "white"
+
+# Clock box while a Moderate or Minor alert is active.
+clock_bg_moderate = "yellow"
+clock_fg_moderate = "black"
+
+# Right-hand panel background and text.
+panel_bg = "white"
+panel_fg = "black"
+
+# Section headings in the panel (METAR, NOTAM).
+heading_fg = "blue"
+
+# The alert block under the clock.
+alert_bg = "red"
+alert_fg = "white"
+
+# Map background (a dark "radar scope" look by default).
+map_bg = "black"
+
+# Map outlines: water, major roads, runways.
+map_water = "blue"
+map_roads = "yellow"
+map_runways = "white"
+
+# Range rings, their distance labels and the compass ticks.
+map_rings = "green"
+
+# Aircraft symbols and labels.
+target_fg = "white"
+
+# Short labels (aircraft without a full label).
+target_reduced_fg = "green"
+
+# Aircraft type chip (e.g. A321) in a full label.
+chip_bg = "white"
+chip_fg = "black"
+
+# Labels of aircraft squawking an emergency.
+emergency_bg = "red"
+emergency_fg = "white"
+
+# Text size (pixels) of aircraft labels on the map.
+datablock_font_size = 12
+
+# Show compass ticks around the edge of the map.
+compass_ticks = true

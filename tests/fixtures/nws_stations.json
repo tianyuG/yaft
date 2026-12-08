@@ -1,0 +1,1389 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "s": "https://schema.org/",
+   "geo": "http://www.opengis.net/ont/geosparql#",
+   "unit": "http://codes.wmo.int/common/unit/",
+   "@vocab": "https://api.weather.gov/ontology#",
+   "geometry": {
+    "@id": "s:GeoCoordinates",
+    "@type": "geo:wktLiteral"
+   },
+   "city": "s:addressLocality",
+   "state": "s:addressRegion",
+   "distance": {
+    "@id": "s:Distance",
+    "@type": "s:QuantitativeValue"
+   },
+   "bearing": {
+    "@type": "s:QuantitativeValue"
+   },
+   "value": {
+    "@id": "s:value"
+   },
+   "unitCode": {
+    "@id": "s:unitCode",
+    "@type": "@id"
+   },
+   "forecastOffice": {
+    "@type": "@id"
+   },
+   "forecastGridData": {
+    "@type": "@id"
+   },
+   "publicZone": {
+    "@type": "@id"
+   },
+   "county": {
+    "@type": "@id"
+   },
+   "observationStations": {
+    "@container": "@list",
+    "@type": "@id"
+   }
+  }
+ ],
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/stations/KROA",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.97417,
+     37.31694
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KROA",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 358.14
+    },
+    "stationIdentifier": "KROA",
+    "name": "Roanoke, Roanoke Regional Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 5924.2761057678
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 339
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ022",
+    "county": "https://api.weather.gov/zones/county/VAC770",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ022"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KBCB",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.41667,
+     37.21667
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBCB",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 650.1384
+    },
+    "stationIdentifier": "KBCB",
+    "name": "Virginia Tech Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 41632.383604244
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 262
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ014",
+    "county": "https://api.weather.gov/zones/county/VAC121",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ014"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KLYH",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.20667,
+     37.32083
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KLYH",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 284.988
+    },
+    "stationIdentifier": "KLYH",
+    "name": "Lynchburg, Lynchburg Regional Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 66082.156074655
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 84
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ045",
+    "county": "https://api.weather.gov/zones/county/VAC031",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ045"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KPSK",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.68333,
+     37.13333
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KPSK",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 641.9088
+    },
+    "stationIdentifier": "KPSK",
+    "name": "Dublin / New River Valley",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 66576.216733779
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 257
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ013",
+    "county": "https://api.weather.gov/zones/county/VAC155",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ013"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KMTV",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.01667,
+     36.63333
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KMTV",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 287.1216
+    },
+    "stationIdentifier": "KMTV",
+    "name": "Martinsville",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 70711.456965248
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 184
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ043",
+    "county": "https://api.weather.gov/zones/county/VAC089",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ043"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KHSP",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.83333,
+     37.95
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KHSP",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 1156.1064
+    },
+    "stationIdentifier": "KHSP",
+    "name": "Hot Springs / Ingalls",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 76639.464331092
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 7
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ020",
+    "county": "https://api.weather.gov/zones/county/VAC017",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ020"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KLWB",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.4,
+     37.86667
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KLWB",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 701.9544
+    },
+    "stationIdentifier": "KLWB",
+    "name": "Lewisburg / Greenbrier",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 77549.801241111
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 329
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/WVZ507",
+    "county": "https://api.weather.gov/zones/county/WVC025",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/WVZ507"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/K0V4",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.0164,
+     37.1417
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/K0V4",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 181.6608
+    },
+    "stationIdentifier": "K0V4",
+    "name": "Brookneal/Campbell County Airport",
+    "timeZone": "America/New_York",
+    "provider": "NonFedAWOS",
+    "subProvider": "TG",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 83906.426874042
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 99
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ045",
+    "county": "https://api.weather.gov/zones/county/VAC031",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ045"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KSIF",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.85083,
+     36.43722
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KSIF",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 210.9216
+    },
+    "stationIdentifier": "KSIF",
+    "name": "Reidsville, Rockingham County NC Shiloh Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 92700.384291227
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 174
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ005",
+    "county": "https://api.weather.gov/zones/county/NCC157",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ005"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KDAN",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.33611,
+     36.57278
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KDAN",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 174.0408
+    },
+    "stationIdentifier": "KDAN",
+    "name": "Danville, Danville Regional Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 94574.068673044
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 144
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ044",
+    "county": "https://api.weather.gov/zones/county/VAC590",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ044"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KHLX",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.81667,
+     36.76667
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KHLX",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 833.9328
+    },
+    "stationIdentifier": "KHLX",
+    "name": "Hillsville",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 94909.887298952
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 234
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ016",
+    "county": "https://api.weather.gov/zones/county/VAC035",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ016"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KMWK",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.55483,
+     36.45675
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KMWK",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 373.0752
+    },
+    "stationIdentifier": "KMWK",
+    "name": "Mount Airy/Surry County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 104917.12307724
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 211
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ003",
+    "county": "https://api.weather.gov/zones/county/NCC171",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ003"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KBLF",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.20778,
+     37.29583
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBLF",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 871.1184
+    },
+    "stationIdentifier": "KBLF",
+    "name": "Bluefield, Mercer County Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 111270.27780672
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 272
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/WVZ042",
+    "county": "https://api.weather.gov/zones/county/WVC055",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/WVZ042"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KW78",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.848,
+     36.71
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KW78",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 128.016
+    },
+    "stationIdentifier": "KW78",
+    "name": "William M Tuck Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 115877.348294
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 121
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ058",
+    "county": "https://api.weather.gov/zones/county/VAC083",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ058"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KBKW",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.12472,
+     37.795
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBKW",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 762.9144
+    },
+    "stationIdentifier": "KBKW",
+    "name": "Beckley, Raleigh County Memorial Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 119014.76611146
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 299
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/WVZ516",
+    "county": "https://api.weather.gov/zones/county/WVC081",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/WVZ516"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KINT",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.22472,
+     36.13333
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KINT",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 295.0464
+    },
+    "stationIdentifier": "KINT",
+    "name": "Winston Salem, Smith Reynolds Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 128411.24757503
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 191
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ021",
+    "county": "https://api.weather.gov/zones/county/NCC067",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ021"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KGSO",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.94361,
+     36.0975
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KGSO",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 281.94
+    },
+    "stationIdentifier": "KGSO",
+    "name": "Greensboro, Piedmont Triad International Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 130050.75413916
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 179
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ022",
+    "county": "https://api.weather.gov/zones/county/NCC081",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ022"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KMKJ",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.35,
+     36.9
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KMKJ",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 779.9832
+    },
+    "stationIdentifier": "KMKJ",
+    "name": "Marion / Wytheville",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 130669.07507453
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 252
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ009",
+    "county": "https://api.weather.gov/zones/county/VAC173",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ009"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KFVX",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.43333,
+     37.35
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KFVX",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 124.968
+    },
+    "stationIdentifier": "KFVX",
+    "name": "Farmville",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 134509.88168142
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 85
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ061",
+    "county": "https://api.weather.gov/zones/county/VAC049",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ061"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KTDF",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.98417,
+     36.285
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KTDF",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 185.928
+    },
+    "stationIdentifier": "KTDF",
+    "name": "Roxboro, Person County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 139045.56764032
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 141
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ007",
+    "county": "https://api.weather.gov/zones/county/NCC145",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ007"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KBUY",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.47375,
+     36.04753
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KBUY",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 184.0992
+    },
+    "stationIdentifier": "KBUY",
+    "name": "Burlington Alamance Regional Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 142120.88972882
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 162
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ023",
+    "county": "https://api.weather.gov/zones/county/NCC001",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ023"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KSHD",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.9,
+     38.26667
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KSHD",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 366.0648
+    },
+    "stationIdentifier": "KSHD",
+    "name": "Staunton / Shenandoah",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 144509.13732854
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 39
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ025",
+    "county": "https://api.weather.gov/zones/county/VAC015",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ025"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KUKF",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.08333,
+     36.21667
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KUKF",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 395.9352
+    },
+    "stationIdentifier": "KUKF",
+    "name": "North Wilkesboro, Wilkes County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 154361.50829292
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 221
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ019",
+    "county": "https://api.weather.gov/zones/county/NCC193",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ019"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KGEV",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.41667,
+     36.43333
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KGEV",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 931.4688
+    },
+    "stationIdentifier": "KGEV",
+    "name": "Jefferson - Ashe County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 160029.85568499
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 235
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ001",
+    "county": "https://api.weather.gov/zones/county/NCC009",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ001"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KHNZ",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.52889,
+     36.36352
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KHNZ",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 156.972
+    },
+    "stationIdentifier": "KHNZ",
+    "name": "Henderson-Oxford Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 161589.49534731
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 128
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ008",
+    "county": "https://api.weather.gov/zones/county/NCC077",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ008"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KCHO",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.45516,
+     38.13738
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KCHO",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 195.072
+    },
+    "stationIdentifier": "KCHO",
+    "name": "Charlottesville-Albemarle Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 163323.09704444
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 53
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ037",
+    "county": "https://api.weather.gov/zones/county/VAC003",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ037"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KJFZ",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.798,
+     37.064
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KJFZ",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 808.0248
+    },
+    "stationIdentifier": "KJFZ",
+    "name": "Tazewell County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 165243.03312704
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 262
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ007",
+    "county": "https://api.weather.gov/zones/county/VAC185",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ007"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KAVC",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.05417,
+     36.68861
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KAVC",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 135.0264
+    },
+    "stationIdentifier": "KAVC",
+    "name": "South Hill, Mecklenburg-Brunswick Regional Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 180320.7440332
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 110
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ065",
+    "county": "https://api.weather.gov/zones/county/VAC117",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ065"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KRDU",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.78185,
+     35.89223
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KRDU",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 120.0912
+    },
+    "stationIdentifier": "KRDU",
+    "name": "Raleigh / Durham, Raleigh-Durham International Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS-HFM",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 185097.16016318
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 145
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ041",
+    "county": "https://api.weather.gov/zones/county/NCC183",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ041"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KSVH",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.9473,
+     35.76362
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KSVH",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 284.988
+    },
+    "stationIdentifier": "KSVH",
+    "name": "Statesville Municipal Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 189418.84792646
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 208
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ036",
+    "county": "https://api.weather.gov/zones/county/NCC097",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ036"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KCRW",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.59139,
+     38.37944
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KCRW",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 299.0088
+    },
+    "stationIdentifier": "KCRW",
+    "name": "Charleston, Yeager Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 189910.01200646
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 311
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/WVZ015",
+    "county": "https://api.weather.gov/zones/county/WVC039",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/WVZ015"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KTNB",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.65171,
+     36.19856
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KTNB",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 958.9008
+    },
+    "stationIdentifier": "KTNB",
+    "name": "Watauga County Hospital Heliport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 192597.90162826
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 232
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ018",
+    "county": "https://api.weather.gov/zones/county/NCC189",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ018"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KLKU",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -77.97028,
+     38.00972
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KLKU",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 149.9616
+    },
+    "stationIdentifier": "KLKU",
+    "name": "Louisa, Louisa County Airport/Freeman Field",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 192936.48064684
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 64
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ510",
+    "county": "https://api.weather.gov/zones/county/VAC109",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ510"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KVJI",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -82.03333,
+     36.68333
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KVJI",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 630.936
+    },
+    "stationIdentifier": "KVJI",
+    "name": "Abingdon",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 196062.39645308
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 251
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ008",
+    "county": "https://api.weather.gov/zones/county/VAC191",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ008"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KOMH",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.04556,
+     38.24722
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KOMH",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 142.0368
+    },
+    "stationIdentifier": "KOMH",
+    "name": "Orange, Orange County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 199812.93554772
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 56
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/VAZ050",
+    "county": "https://api.weather.gov/zones/county/VAC137",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/VAZ050"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KLHZ",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -78.33405,
+     36.02288
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KLHZ",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 103.9368
+    },
+    "stationIdentifier": "KLHZ",
+    "name": "Franklin County Airport",
+    "timeZone": "America/New_York",
+    "provider": "OTHER-MTR",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 199846.73917157
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 133
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ026",
+    "county": "https://api.weather.gov/zones/county/NCC069",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ026"
+   }
+  },
+  {
+   "id": "https://api.weather.gov/stations/KHKY",
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.38222,
+     35.74222
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/stations/KHKY",
+    "@type": "wx:ObservationStation",
+    "elevation": {
+     "unitCode": "wmoUnit:m",
+     "value": 362.1024
+    },
+    "stationIdentifier": "KHKY",
+    "name": "Hickory, Hickory Regional Airport",
+    "timeZone": "America/New_York",
+    "provider": "ASOS",
+    "subProvider": "",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 212410.44558932
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 217
+    },
+    "forecast": "https://api.weather.gov/zones/forecast/NCZ056",
+    "county": "https://api.weather.gov/zones/county/NCC035",
+    "fireWeatherZone": "https://api.weather.gov/zones/fire/NCZ056"
+   }
+  }
+ ],
+ "observationStations": [
+  "https://api.weather.gov/stations/KROA",
+  "https://api.weather.gov/stations/KBCB",
+  "https://api.weather.gov/stations/KLYH",
+  "https://api.weather.gov/stations/KPSK",
+  "https://api.weather.gov/stations/KMTV",
+  "https://api.weather.gov/stations/KHSP",
+  "https://api.weather.gov/stations/KLWB",
+  "https://api.weather.gov/stations/K0V4",
+  "https://api.weather.gov/stations/KSIF",
+  "https://api.weather.gov/stations/KDAN",
+  "https://api.weather.gov/stations/KHLX",
+  "https://api.weather.gov/stations/KMWK",
+  "https://api.weather.gov/stations/KBLF",
+  "https://api.weather.gov/stations/KW78",
+  "https://api.weather.gov/stations/KBKW",
+  "https://api.weather.gov/stations/KINT",
+  "https://api.weather.gov/stations/KGSO",
+  "https://api.weather.gov/stations/KMKJ",
+  "https://api.weather.gov/stations/KFVX",
+  "https://api.weather.gov/stations/KTDF",
+  "https://api.weather.gov/stations/KBUY",
+  "https://api.weather.gov/stations/KSHD",
+  "https://api.weather.gov/stations/KUKF",
+  "https://api.weather.gov/stations/KGEV",
+  "https://api.weather.gov/stations/KHNZ",
+  "https://api.weather.gov/stations/KCHO",
+  "https://api.weather.gov/stations/KJFZ",
+  "https://api.weather.gov/stations/KAVC",
+  "https://api.weather.gov/stations/KRDU",
+  "https://api.weather.gov/stations/KSVH",
+  "https://api.weather.gov/stations/KCRW",
+  "https://api.weather.gov/stations/KTNB",
+  "https://api.weather.gov/stations/KLKU",
+  "https://api.weather.gov/stations/KVJI",
+  "https://api.weather.gov/stations/KOMH",
+  "https://api.weather.gov/stations/KLHZ",
+  "https://api.weather.gov/stations/KHKY"
+ ],
+ "pagination": {
+  "next": "https://api.weather.gov/stations?id%5B0%5D=K0V4&id%5B1%5D=KAVC&id%5B2%5D=KBCB&id%5B3%5D=KBKW&id%5B4%5D=KBLF&id%5B5%5D=KBUY&id%5B6%5D=KCHO&id%5B7%5D=KCRW&id%5B8%5D=KDAN&id%5B9%5D=KFVX&id%5B10%5D=KGEV&id%5B11%5D=KGSO&id%5B12%5D=KHKY&id%5B13%5D=KHLX&id%5B14%5D=KHNZ&id%5B15%5D=KHSP&id%5B16%5D=KIGX&id%5B17%5D=KINT&id%5B18%5D=KJFZ&id%5B19%5D=KLHZ&id%5B20%5D=KLKU&id%5B21%5D=KLWB&id%5B22%5D=KLYH&id%5B23%5D=KMKJ&id%5B24%5D=KMTV&id%5B25%5D=KMWK&id%5B26%5D=KOMH&id%5B27%5D=KPSK&id%5B28%5D=KRDU&id%5B29%5D=KROA&id%5B30%5D=KSHD&id%5B31%5D=KSIF&id%5B32%5D=KSVH&id%5B33%5D=KTDF&id%5B34%5D=KTNB&id%5B35%5D=KUKF&id%5B36%5D=KVJI&id%5B37%5D=KW78&cursor=eyJzIjo1MDB9"
+ }
+}

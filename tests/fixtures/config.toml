@@ -1,0 +1,40 @@
+# Config used by `python -m yaft render --fixtures` and the tests.
+# Data comes from the recorded responses in this folder; nothing goes online.
+[config]
+location = "Roanoke, VA, USA"
+latitude = 37.2710
+longitude = -79.9414
+facing = "S"
+map_up = "north"
+clock_24h = true
+units_temp = "F"
+units_wind = "kt"
+metar_style = "raw"
+notam_overflow = "truncate"
+alert_min_severity = "Moderate"
+cache_dir = "cache"
+
+[config.display]
+driver = "png"
+png_path = "../../out/fixture.png"
+
+[aerodromes]
+radius_unit = "nm"
+show_home_airspace = true
+
+[aerodromes.home]
+duration = 900
+refresh = 300
+min_radius = 10
+max_radius = 40
+min_aircraft = 3
+max_aircraft = 6
+
+[[aerodromes.watch]]
+identifier = "KROA"
+duration = 1800
+refresh = 300
+min_radius = 10
+max_radius = 50
+min_aircraft = 3
+max_aircraft = 6

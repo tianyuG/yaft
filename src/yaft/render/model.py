@@ -1,0 +1,57 @@
+"""Everything the renderer needs for one frame, gathered by the app."""
+
+from __future__ import annotations
+
+import datetime as dt
+from dataclasses import dataclass, field
+
+from ..providers.aircraft import Aircraft
+from ..providers.airports import Airport
+from ..providers.basemap import Layer
+from ..providers.metar import Metar
+from ..providers.notam import Notam
+from ..providers.weather import Alert, Weather
+
+
+@dataclass
+class MapData:
+    center: tuple[float, float]
+    radius_nm: float
+    radius_unit: str
+    up_deg: float
+    layer: Layer | None
+    aircraft: list[Aircraft]
+    full: set[str]  # hex ids with full datablocks
+    corner_label: str  # "ROA/KROA" or "HOME"
+    as_of: dt.datetime  # UTC
+    stale: bool = False
+    is_home: bool = False
+    epicenter: tuple[float, float] | None = None
+
+
+@dataclass
+class PanelData:
+    clock: dt.datetime | None  # local time to show; None = not synced
+    clock_24h: bool
+    zulu: str
+    weather: Weather | None
+    units_temp: str
+    units_wind: str
+    alerts: list[Alert] = field(default_factory=list)
+    alert_level: str | None = None  # "severe" | "moderate" | None
+    airport: Airport | None = None
+    place_label: str = ""
+    metar: Metar | None = None
+    metar_style: str = "raw"
+    notams_enabled: bool = False
+    notam: Notam | None = None
+    notam_index: int = 0
+    notam_count: int = 0
+    notam_error: bool = False
+    notam_overflow: str = "truncate"
+
+
+@dataclass
+class ScreenData:
+    map: MapData
+    panel: PanelData

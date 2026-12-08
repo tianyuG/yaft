@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yaft"
+version = "0.1.0"
+description = "Yet Another Flight Tracker: an ATC-style radar + airport info board for the Waveshare RPi Zero PhotoPainter"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pillow>=9.4",
+    "requests>=2.28",
+]
+
+[project.optional-dependencies]
+pi = ["gpiozero>=2.0", "spidev>=3.6"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+yaft = "yaft.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,39 @@
+{
+ "response": {
+  "flightroute": {
+   "callsign": "JBU290",
+   "callsign_icao": "JBU290",
+   "callsign_iata": "B6290",
+   "airline": {
+    "name": "JetBlue Airways",
+    "icao": "JBU",
+    "iata": "B6",
+    "country": "United States",
+    "country_iso": "US",
+    "callsign": "JETBLUE"
+   },
+   "origin": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 17,
+    "iata_code": "SAN",
+    "icao_code": "KSAN",
+    "latitude": 32.7336,
+    "longitude": -117.19,
+    "municipality": "San Diego",
+    "name": "San Diego International Airport"
+   },
+   "destination": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 13,
+    "iata_code": "JFK",
+    "icao_code": "KJFK",
+    "latitude": 40.6398,
+    "longitude": -73.7789,
+    "municipality": "New York",
+    "name": "John F Kennedy International Airport"
+   }
+  }
+ }
+}

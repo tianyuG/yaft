@@ -1,0 +1,156 @@
+"""Command line: python -m yaft {run,render,prefetch,check-config}."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import logging
+import sys
+from pathlib import Path
+
+from . import config as config_mod
+from .config import ConfigError
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tests" / "fixtures"
+
+
+def _load(args) -> config_mod.Config:
+    if getattr(args, "fixtures", False):
+        return config_mod.load(FIXTURES / "config.toml", FIXTURES / "secrets.toml")
+    return config_mod.load(args.config)
+
+
+def _fixture_app(cfg):
+    from .app import App
+    from .providers.http import FixtureHttp
+
+    meta = json.loads((FIXTURES / "meta.json").read_text())
+    frozen = dt.datetime.fromisoformat(meta["now"])
+    return App(cfg, FixtureHttp(FIXTURES), cache_dir=FIXTURES / "cache", offline=True, clock=lambda: frozen), frozen
+
+
+def _live_app(cfg):
+    from .app import App
+    from .providers.http import Http
+
+    return App(cfg, Http(contact=cfg.config.contact))
+
+
+def cmd_check(args) -> int:
+    cfg = _load(args)
+    for w in cfg.warnings:
+        print("warning:", w)
+    print(f"{args.config}: OK ({len(cfg.aerodromes.watch)} aerodrome(s); NOTAMs "
+          f"{'on' if cfg.secrets.has_faa else 'off (no FAA key)'})")
+    return 0
+
+
+def cmd_render(args) -> int:
+    cfg = _load(args)
+    if args.fixtures:
+        app, frozen = _fixture_app(cfg)
+    else:
+        app, frozen = _live_app(cfg), None
+    if args.stop:
+        keys = [s.key for s in app.scheduler.stops]
+        if args.stop.upper() not in keys:
+            print(f"unknown stop {args.stop}; choose from {', '.join(keys)}", file=sys.stderr)
+            return 2
+        app.scheduler.index = keys.index(args.stop.upper())
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for i in range(args.frames):
+        clock = frozen or dt.datetime.now().astimezone()
+        img = app.render_frame(clock)
+        path = out if args.frames == 1 else out.with_name(f"{out.stem}-{i + 1}{out.suffix}")
+        img.save(path)
+        print(f"wrote {path}")
+    return 0
+
+
+def cmd_prefetch(args) -> int:
+    cfg = _load(args)
+    app = _live_app(cfg)
+    for p in app.prefetch():
+        print(f"wrote {p} ({p.stat().st_size // 1024} KB)")
+    print(f"copy {cfg.cache_dir} to the Pi to skip these downloads there")
+    return 0
+
+
+def cmd_run(args) -> int:
+    from .buttons import attach_buttons
+    from .display import make_display
+
+    cfg = _load(args)
+    for w in cfg.warnings:
+        logging.warning(w)
+    app = _live_app(cfg)
+    display = make_display(cfg, args.display)
+    _buttons = attach_buttons(cfg.config.buttons, app.commands)  # noqa: F841 - keep references alive
+    try:
+        app.run(display)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_record(args) -> int:
+    """Developer tool: record live responses into tests/fixtures for offline renders."""
+    from .app import App
+    from .providers.http import RecordingHttp
+
+    cfg = config_mod.load(FIXTURES / "config.toml", FIXTURES / "secrets.toml")
+    app = App(cfg, RecordingHttp(FIXTURES, contact=cfg.config.contact), cache_dir=FIXTURES / "cache")
+    app.notams = None  # NOTAM fixtures are hand-made (no key needed)
+    app.render_frame(dt.datetime.now().astimezone())
+    (FIXTURES / "meta.json").write_text(json.dumps({"now": dt.datetime.now().astimezone().isoformat()}))
+    print("recorded fixtures in", FIXTURES)
+    return 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="yaft", description="Yet Another Flight Tracker")
+    p.add_argument("-v", "--verbose", action="store_true")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def common(sp):
+        sp.add_argument("-c", "--config", default="config.toml", help="config file (default: config.toml)")
+
+    sp = sub.add_parser("run", help="run continuously, redrawing the display")
+    common(sp)
+    sp.add_argument("--display", choices=["png", "epd7in3e"], help="override [config.display] driver")
+    sp.set_defaults(func=cmd_run)
+
+    sp = sub.add_parser("render", help="render frame(s) to PNG and exit")
+    common(sp)
+    sp.add_argument("-o", "--out", default="out/yaft.png")
+    sp.add_argument("-n", "--frames", type=int, default=1, help="render N successive frames (shows the rotation)")
+    sp.add_argument("--stop", help="aerodrome identifier (or HOME) to start on")
+    sp.add_argument("--fixtures", action="store_true", help="use recorded data in tests/fixtures (no network)")
+    sp.set_defaults(func=cmd_render)
+
+    sp = sub.add_parser("prefetch", help="download airport data and map outlines into the cache")
+    common(sp)
+    sp.set_defaults(func=cmd_prefetch)
+
+    sp = sub.add_parser("check-config", help="validate the config file")
+    common(sp)
+    sp.set_defaults(func=cmd_check)
+
+    sp = sub.add_parser("record-fixtures", help="(developer) record live responses as test fixtures")
+    sp.set_defaults(func=cmd_record)
+
+    args = p.parse_args(argv)
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    try:
+        return args.func(args)
+    except ConfigError as e:
+        print(f"Problems in the config:\n{e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

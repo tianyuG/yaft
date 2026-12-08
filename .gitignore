@@ -1,0 +1,20 @@
+# local, human-edited files (copy from the *.example.toml files)
+/config.toml
+/secrets.toml
+
+# caches and output
+/cache/
+out/
+*.png
+!assets/**/*.png
+!docs/**/*.png
+
+# python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# fonts are fetched by scripts/fetch_fonts.sh, not committed
+assets/fonts/*.ttf
+assets/fonts/*.otf

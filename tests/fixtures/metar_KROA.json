@@ -1,0 +1,25 @@
+[
+ {
+  "icaoId": "KROA",
+  "receiptTime": "2026-12-08T00:58:05.339Z",
+  "obsTime": 1796691240,
+  "reportTime": "2026-12-08T01:00:00.000Z",
+  "temp": 7.8,
+  "dewp": -1.1,
+  "wdir": 310,
+  "wspd": 10,
+  "visib": "10+",
+  "altim": 1020.4,
+  "slp": 1020,
+  "qcField": 12,
+  "metarType": "METAR",
+  "rawOb": "METAR KROA 080054Z 31010KT 10SM CLR 08/M01 A3013 RMK AO2 SLP200 T00781011 $",
+  "lat": 37.3172,
+  "lon": -79.9737,
+  "elev": 349,
+  "name": "Roanoke Rgnl, VA, US",
+  "cover": "CLR",
+  "clouds": [],
+  "fltCat": "VFR"
+ }
+]

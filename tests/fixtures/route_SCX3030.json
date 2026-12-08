@@ -1,0 +1,39 @@
+{
+ "response": {
+  "flightroute": {
+   "callsign": "SCX3030",
+   "callsign_icao": "SCX3030",
+   "callsign_iata": "SY3030",
+   "airline": {
+    "name": "Sun Country Airlines",
+    "icao": "SCX",
+    "iata": "SY",
+    "country": "United States",
+    "country_iso": "US",
+    "callsign": "SUN COUNTRY"
+   },
+   "origin": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 599,
+    "iata_code": "BNA",
+    "icao_code": "KBNA",
+    "latitude": 36.1245,
+    "longitude": -86.6782,
+    "municipality": "Nashville",
+    "name": "Nashville International Airport"
+   },
+   "destination": {
+    "country_iso_name": "US",
+    "country_name": "United States",
+    "elevation": 142,
+    "iata_code": "LAL",
+    "icao_code": "KLAL",
+    "latitude": 27.9889,
+    "longitude": -82.0186,
+    "municipality": "Lakeland",
+    "name": "Lakeland Linder International Airport"
+   }
+  }
+ }
+}

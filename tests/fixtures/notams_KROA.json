@@ -1,0 +1,17 @@
+{
+ "_comment": "SAMPLE data in the FAA NOTAM API v1 response shape, made up for tests and fixture renders. Not real NOTAMs.",
+ "items": [
+  {"properties": {"coreNOTAMData": {"notam": {
+   "number": "SAMPLE/001", "classification": "DOM", "effectiveStart": "2026-12-01T00:00:00.000Z", "effectiveEnd": "2027-01-31T23:59:00.000Z",
+   "text": "SAMPLE NOTAM - RWY 06/24 CLSD 0400-1100 DLY FOR MAINT. THIS IS TEST DATA FOR THE YAFT DISPLAY AND IS DELIBERATELY LONG SO THAT THE OVERFLOW HANDLING CAN BE SEEN: IT KEEPS GOING WITH MORE WORDS ABOUT TAXIWAYS, LIGHTING, OBSTACLES, CRANES, FREQUENCIES AND PROCEDURES UNTIL IT NO LONGER FITS IN THE SPACE THAT IS LEFT ON THE RIGHT HAND PANEL OF THE SCREEN, WHICH SHOULD TRIGGER EITHER TRUNCATION WITH AN ELLIPSIS OR A SMALLER FONT DEPENDING ON THE NOTAM_OVERFLOW SETTING IN THE CONFIG FILE. MORE TEXT. EVEN MORE TEXT TO BE SURE."}}}},
+  {"properties": {"coreNOTAMData": {"notam": {
+   "number": "SAMPLE/002", "classification": "DOM", "effectiveStart": "2026-12-05T12:00:00.000Z", "effectiveEnd": "2026-12-20T12:00:00.000Z",
+   "text": "SAMPLE NOTAM - TWY B BTN TWY B1 AND TWY B3 CLSD. TEST DATA."}}}},
+  {"properties": {"coreNOTAMData": {"notam": {
+   "number": "SAMPLE/003", "classification": "DOM", "effectiveStart": "2026-11-20T00:00:00.000Z",
+   "text": "SAMPLE NOTAM - OBST TOWER LGT (ASR 0000000) 371900N0795900W (2.1NM NW ROA) 1349FT (199FT AGL) U/S. TEST DATA."}}}},
+  {"properties": {"coreNOTAMData": {"notam": {
+   "number": "SAMPLE/004", "classification": "DOM", "effectiveStart": "2027-03-01T00:00:00.000Z",
+   "text": "SAMPLE NOTAM - NOT YET EFFECTIVE, SHOULD BE FILTERED OUT."}}}}
+ ]
+}
