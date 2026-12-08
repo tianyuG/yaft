@@ -7,9 +7,11 @@ from PIL import Image
 
 class Display:
     name = "base"
+    supports_partial = False  # can do fast partial updates (show(full=False))
     native = True  # wants images in the panel's native orientation (see screen.to_native)
 
-    def show(self, image: Image.Image) -> None:
+    def show(self, image: Image.Image, full: bool = True) -> None:
+        """Draw a frame. `full=False` asks for a fast partial update, if the screen can."""
         raise NotImplementedError
 
     def close(self) -> None:

@@ -19,7 +19,7 @@ class PngDisplay(Display):
     def __init__(self, path: Path):
         self.path = path
 
-    def show(self, image: Image.Image) -> None:
+    def show(self, image: Image.Image, full: bool = True) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_name(self.path.stem + ".tmp.png")
         image.save(tmp)

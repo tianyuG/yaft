@@ -29,7 +29,7 @@ class Epd7in3eDisplay(Display):
         self._mod = epd7in3e
         self.epd = epd7in3e.EPD()
 
-    def show(self, image: Image.Image) -> None:
+    def show(self, image: Image.Image, full: bool = True) -> None:
         epd = self.epd
         if image.size != (epd.width, epd.height):
             raise ValueError(f"image is {image.size}, panel is {(epd.width, epd.height)}")

@@ -27,6 +27,8 @@ Yet Another Flight Tracker: an ATC-style radar and airport information board for
 |---|---|---|
 | `e6_7in3` | PhotoPainter 7.3" E6, 800×480 | black, white, red, yellow, green, blue |
 | `grey16_10in3` | Waveshare 10.3" IT8951, 1872×1404 (PNG output only so far) | 16 greys |
+| `inkplate10_bw` | Inkplate 10, 9.7" 1200×825, over Wi-Fi; clock updates every minute | black and white |
+| `inkplate10_grey` | Inkplate 10, over Wi-Fi; full refreshes only | 8 greys |
 
 Landscape puts the map on the left and the panel on the right. Portrait puts the map on top
 and the panel underneath, in columns. Text scales with the panel's pixel density, and theme
@@ -36,6 +38,30 @@ editing the config:
 ```bash
 .venv/bin/python -m yaft render --fixtures --profile grey16_10in3 --orientation portrait -o out/grey.png
 ```
+
+## Inkplate 10 (Wi-Fi screen)
+
+The Inkplate has its own ESP32, so yaft doesn't drive it directly. yaft runs on a Pi or any
+always-on computer, serves each frame over HTTP, and the Inkplate fetches and shows it.
+With `inkplate10_bw`, quick partial updates (about 0.6 s) refresh the clock, aircraft
+positions and weather every `partial_interval` seconds. Full refreshes (about 1.6 s), which
+also clear ghosting, follow each aerodrome's `refresh`.
+
+1. In `config.toml`, set `profile = "inkplate10_bw"` and `driver = "http"`, and delete the
+   E6 colours from `[theme]`. Check it at `http://<pi>:8080/frame.png`.
+2. Install the Soldered Inkplate board package and library in the Arduino IDE. Pick the
+   board entry that matches your Inkplate 10 revision.
+3. Copy `firmware/inkplate10/secrets.example.h` to `secrets.h`, fill in your Wi-Fi details
+   and yaft's URL, then flash `firmware/inkplate10/inkplate10.ino`.
+
+The same server takes remote commands, so anything on your network can switch aerodromes:
+
+```bash
+curl -X POST --data next http://<pi>:8080/command
+```
+
+Some early Inkplate 10s shipped without their MCP23017 expander chips. Check that one of
+Soldered's own examples drives the screen before you flash yaft's sketch.
 
 ## How it works
 
@@ -115,6 +141,7 @@ src/yaft/
   render/            map, datablocks, panel, icons, palette quantization
   display/           png (simulator) and epd7in3e (PhotoPainter)
 deploy/              install.sh, systemd unit
+firmware/inkplate10/ Arduino sketch: fetch frames from yaft over Wi-Fi and show them
 tests/fixtures/      recorded responses for offline renders and tests
 ```
 
@@ -122,9 +149,8 @@ tests/fixtures/      recorded responses for offline renders and tests
 
 - **Emergency flight view:** jump to a full-screen view of an emergency aircraft.
 - **FlightWall Mini mode:** direction arrows relative to `facing`, plus climb/level/descent shapes.
-- **Remote control:** next/specific aerodrome over USB or the network, for example from an
-  ESP32 touch remote. Commands already go through `App.commands`, so a remote only needs to
-  feed that queue.
+- **Remote control:** `POST /command` (`next` or `previous`) works with the `http` driver.
+  Still to do: jumping to a specific aerodrome, and USB.
 - **FAA NAS Status:** airport delays and airline events.
 - **10.3" IT8951 driver:** with partial refresh, so the clock can update every minute
   without a full-screen flash.

@@ -142,15 +142,21 @@ class App:
         floor = SEVERITIES.index(self.cfg.config.alert_min_severity) + 1
         return [a for a in alerts if a.rank >= floor]
 
-    def gather(self, clock_time: dt.datetime | None) -> ScreenData:
+    def gather(self, clock_time: dt.datetime | None, advance: bool = True) -> ScreenData:
+        """Collect one frame. `advance=False` (a partial update between full redraws)
+        refreshes positions, clock and weather but keeps the same zoom, labels and NOTAM."""
         cfg, g = self.cfg, self.cfg.config
         stop = self.scheduler.current
         now_utc = self.clock().astimezone(dt.timezone.utc)
 
         planes, stale = self._fetch_aircraft(stop)
-        frame = stop.rotator.next_frame([Target(a.hex, a.distance_nm, a.is_emergency) for a in planes])
+        if advance or stop.last_frame is None:
+            frame = stop.rotator.next_frame([Target(a.hex, a.distance_nm, a.is_emergency) for a in planes])
+            stop.last_frame = frame
+        else:
+            frame = stop.last_frame
         shown = [a for a in planes if a.distance_nm <= frame.radius_nm]
-        full = set(frame.full)
+        full = set(frame.full) | {a.hex for a in shown if a.is_emergency}
         if self.routes:
             try:
                 self.routes.fill([a for a in shown if a.hex in full])
@@ -203,7 +209,7 @@ class App:
             if self.notams:
                 try:
                     notams = self.notams.fetch(icao)
-                    i, n = self.scheduler.next_notam(len(notams))
+                    i, n = self.scheduler.next_notam(len(notams), advance)
                     if n:
                         panel.notam, panel.notam_index, panel.notam_count = notams[i], i, n
                 except Exception as e:  # noqa: BLE001
@@ -211,8 +217,8 @@ class App:
                     panel.notam_error = True
         return ScreenData(map_data, panel)
 
-    def render_frame(self, clock_time: dt.datetime | None = None) -> Image.Image:
-        return render(self.gather(clock_time), self.cfg)
+    def render_frame(self, clock_time: dt.datetime | None = None, advance: bool = True) -> Image.Image:
+        return render(self.gather(clock_time, advance), self.cfg)
 
     # ------------------------------------------------------------------ background checks
 
@@ -272,6 +278,23 @@ class App:
         next_quake = time.monotonic()
         qh = g.quiet_hours
         was_quiet = False
+        # Screens with fast partial updates also get a quick update every
+        # `partial_interval` (clock, positions, weather) between full redraws.
+        partial = self.cfg.profile.partial_refresh and display.supports_partial
+        next_minor = math.inf
+
+        def draw(advance: bool, full: bool) -> float:
+            started = time.monotonic()
+            # Round to the nearest minute: redraws are timed to finish on the minute.
+            done_at = self.clock() + dt.timedelta(seconds=expected + 30)
+            clock_time = done_at if (not d.require_time_sync or time_synced()) else None
+            try:
+                img = self.render_frame(clock_time, advance)
+                display.show(to_native(img, self.cfg) if display.native else img, full=full)
+            except Exception:  # noqa: BLE001
+                log.exception("redraw failed")
+            return time.monotonic() - started
+
         try:
             while True:
                 now = time.monotonic()
@@ -302,18 +325,15 @@ class App:
                     if self.check_earthquakes() and wake:
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
 
+                if partial and not quiet and now >= next_minor and next_minor < next_draw - 5:
+                    started = time.monotonic()
+                    took = draw(advance=False, full=False)
+                    next_minor = self._aligned(started + d.partial_interval, expected, earliest=started + 10)
+                    log.debug("partial update in %.1f s", took)
+
                 if now >= next_draw:
                     started = time.monotonic()
-                    wall = self.clock()
-                    # Round to the nearest minute: redraws are timed to finish on the minute.
-                    done_at = wall + dt.timedelta(seconds=expected + 30)
-                    clock_time = done_at if (not d.require_time_sync or time_synced()) else None
-                    try:
-                        img = self.render_frame(clock_time)
-                        display.show(to_native(img, self.cfg) if display.native else img)
-                    except Exception:  # noqa: BLE001
-                        log.exception("redraw failed")
-                    took = time.monotonic() - started
+                    took = draw(advance=True, full=True)
                     expected = 0.7 * expected + 0.3 * took
                     last_draw = started
                     interval = qh.refresh if quiet else self.scheduler.refresh
@@ -322,6 +342,8 @@ class App:
                         end_mono = now + (quiet_end - self.clock()).total_seconds()
                         due = min(due, end_mono - expected)
                     next_draw = self._aligned(due, expected, earliest=started + d.min_refresh)
+                    if partial:
+                        next_minor = self._aligned(started + d.partial_interval, expected, earliest=started + 10)
                     log.info("redrew %s in %.1f s; next in %.0f s", self.scheduler.current.key, took,
                              next_draw - time.monotonic())
                 time.sleep(0.5)

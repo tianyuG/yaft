@@ -88,7 +88,7 @@ def cmd_run(args) -> int:
     for w in cfg.warnings:
         logging.warning(w)
     app = _live_app(cfg)
-    display = make_display(cfg, args.display)
+    display = make_display(cfg, args.display, commands=app.commands)
     _buttons = attach_buttons(cfg.config.buttons, app.commands)  # noqa: F841 - keep references alive
     try:
         app.run(display)
@@ -121,7 +121,7 @@ def main(argv=None) -> int:
 
     sp = sub.add_parser("run", help="run continuously, redrawing the display")
     common(sp)
-    sp.add_argument("--display", choices=["png", "epd7in3e"], help="override [config.display] driver")
+    sp.add_argument("--display", choices=["png", "epd7in3e", "http"], help="override [config.display] driver")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("render", help="render frame(s) to PNG and exit")

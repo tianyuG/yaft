@@ -25,6 +25,7 @@ class Stop:
     note: Any = None  # e.g. the Earthquake that caused an override
     rotator: ZoomRotator = field(init=False)
     notam_index: int = 0
+    last_frame: Any = None  # zoom.Frame shown by the latest full redraw
 
     def __post_init__(self):
         self.rotator = ZoomRotator.from_settings(
@@ -34,6 +35,7 @@ class Stop:
     def enter(self) -> None:
         self.rotator.reset()
         self.notam_index = 0
+        self.last_frame = None
 
 
 class Scheduler:
@@ -87,11 +89,14 @@ class Scheduler:
         self.override_until = until
         self.entered_at = now
 
-    def next_notam(self, count: int) -> tuple[int, int]:
-        """Return (index, count) for this frame's NOTAM and move on to the next."""
+    def next_notam(self, count: int, advance: bool = True) -> tuple[int, int]:
+        """Return (index, count) for this frame's NOTAM. `advance` moves on to the
+        next one; otherwise the one shown last is repeated (for partial updates)."""
         stop = self.current
         if count <= 0:
             return 0, 0
+        if not advance:
+            return max(0, stop.notam_index - 1) % count, count
         i = stop.notam_index % count
         stop.notam_index = i + 1
         return i, count

@@ -18,6 +18,14 @@ class Palette:
     flight_categories: dict[str, tuple[str, str]]
     default_theme: dict[str, str]
     greyscale: bool = False
+    # Panel-native level for each colour (e.g. 0-7 on the Inkplate's 3-bit mode);
+    # used by drivers that send raw pixel values. Defaults to the order of `colours`.
+    levels: int = 0
+
+    @property
+    def two_tone(self) -> bool:
+        """Only black and white: lines are told apart by dash patterns instead."""
+        return len(set(self.colours.values())) == 2
 
     def rgb(self, name: str) -> tuple[int, int, int]:
         return self.colours[name]
@@ -88,7 +96,39 @@ GREY16 = Palette(
     greyscale=True,
 )
 
-PALETTES = {p.name: p for p in (E6, GREY16)}
+# --------------------------------------------------------------------------- 8 greys (Inkplate 3-bit)
+
+_grey8 = {f"grey{i}": (round(i * 255 / 7),) * 3 for i in range(8)}
+GREY8 = Palette(
+    name="grey8",
+    colours={"black": _grey8["grey0"], "dark": _grey8["grey2"], "grey": _grey8["grey4"],
+             "light": _grey8["grey6"], "white": _grey8["grey7"], **_grey8},
+    apparent={"black": 0.0, "dark": 2 / 7 * 0.8, "grey": 4 / 7 * 0.8, "light": 6 / 7 * 0.8, "white": 0.8,
+              **{f"grey{i}": i / 7 * 0.8 for i in range(8)}},
+    flight_categories=GREY16.flight_categories,
+    default_theme=GREY16.default_theme,
+    greyscale=True,
+    levels=8,
+)
+
+# --------------------------------------------------------------------------- black and white only
+
+BW = Palette(
+    name="bw",
+    colours={"black": (0, 0, 0), "white": (255, 255, 255)},
+    apparent={"black": 0.0, "white": 0.8},
+    flight_categories={"VFR": ("white", "black"), "MVFR": ("white", "black"), "IFR": ("black", "white"),
+                       "LIFR": ("black", "white")},
+    default_theme={
+        **GREY16.default_theme,
+        "clock_bg_moderate": "white", "map_water": "white", "map_roads": "white", "map_rings": "white",
+        "target_reduced_fg": "white",
+    },
+    greyscale=True,
+    levels=2,
+)
+
+PALETTES = {p.name: p for p in (E6, GREY16, GREY8, BW)}
 
 
 # --------------------------------------------------------------------------- panel profiles
@@ -114,4 +154,8 @@ PROFILES = {p.name: p for p in (
             drivers=("png", "epd7in3e")),
     Profile("grey16_10in3", '10.3" IT8951 e-paper, 1872×1404, 16 greys', 1872, 1404, GREY16, 1.8,
             partial_refresh=True, drivers=("png",)),
+    Profile("inkplate10_bw", 'Inkplate 10, 9.7" 1200×825, black and white with fast partial updates',
+            1200, 825, BW, 1.2, partial_refresh=True, drivers=("png", "http")),
+    Profile("inkplate10_grey", 'Inkplate 10, 9.7" 1200×825, 8 greys (full refresh only)',
+            1200, 825, GREY8, 1.2, drivers=("png", "http")),
 )}

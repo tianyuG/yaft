@@ -107,13 +107,36 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
     def px(line):
         return [proj.nm_to_px(x, y) for x, y in line]
 
+    def dashed(pts, fill, width, on, off):
+        """Polyline with a dash pattern (in pixels) carried across vertices."""
+        pos, cycle = 0.0, on + off
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            seg = math.hypot(x2 - x1, y2 - y1)
+            t = 0.0
+            while t < seg:
+                phase = pos % cycle
+                step = min(seg - t, (on - phase) if phase < on else (cycle - phase))
+                if phase < on and step > 0:
+                    a, b = t / seg, (t + step) / seg
+                    d.line((x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b),
+                           fill=fill, width=width)
+                t += max(step, 1e-6)
+                pos += max(step, 1e-6)
+
     # ---- basemap
     if data.layer:
         L = data.layer
+        two_tone = st.pal.two_tone
         for ln in L.water_areas + L.water_lines:
-            d.line(px(ln), fill=c.map_water, width=line_w)
+            if two_tone:
+                dashed(px(ln), c.map_water, line_w, st.s(1), st.s(3))  # dotted
+            else:
+                d.line(px(ln), fill=c.map_water, width=line_w)
         for ln in L.roads:
-            d.line(px(ln), fill=c.map_roads, width=line_w)
+            if two_tone:
+                dashed(px(ln), c.map_roads, line_w, st.s(6), st.s(4))  # dashed
+            else:
+                d.line(px(ln), fill=c.map_roads, width=line_w)
         rw = max(st.s(2), min(st.s(5), round(proj.px_per_nm * 0.05)))
         for ln in L.runways:
             d.line(px(ln), fill=c.map_runways, width=rw)

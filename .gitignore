@@ -18,3 +18,6 @@ __pycache__/
 # fonts are fetched by scripts/fetch_fonts.sh, not committed
 assets/fonts/*.ttf
 assets/fonts/*.otf
+
+# Inkplate firmware secrets
+firmware/**/secrets.h

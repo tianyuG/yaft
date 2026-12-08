@@ -28,6 +28,9 @@ class DisplayConfig:
     flip: bool = False
     driver: str = "png"
     png_path: str = "out/yaft.png"
+    http_bind: str = "0.0.0.0"
+    http_port: int = 8080
+    partial_interval: int = 60
     min_refresh: int = 180
     expected_refresh_seconds: float = 15
     require_time_sync: bool = True
@@ -289,7 +292,11 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     d = g.display
     _choice(problems, "config.display", "profile", d.profile, list(PROFILES))
     _choice(problems, "config.display", "orientation", d.orientation, ["landscape", "portrait"])
-    _choice(problems, "config.display", "driver", d.driver, ["png", "epd7in3e"])
+    _choice(problems, "config.display", "driver", d.driver, ["png", "epd7in3e", "http"])
+    if not 1 <= d.http_port <= 65535:
+        problems.append("[config.display] `http_port` must be between 1 and 65535")
+    if d.partial_interval < 10:
+        problems.append("[config.display] `partial_interval` must be at least 10 seconds")
     profile = PROFILES.get(d.profile, PROFILES["e6_7in3"])
     if d.profile in PROFILES and d.driver not in profile.drivers:
         problems.append(f"[config.display] driver {d.driver!r} doesn't work with profile {d.profile!r} "

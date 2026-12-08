@@ -85,6 +85,9 @@ cache_dir = "cache"
 #   "e6_7in3"      - Waveshare PhotoPainter, 7.3" E6 (Spectra 6), 800×480, 6 colours
 #   "grey16_10in3" - Waveshare 10.3" IT8951 e-paper, 1872×1404, 16 greys
 #                    (PNG output only for now)
+#   "inkplate10_bw"   - Inkplate 10, 1200×825, black and white; fast partial
+#                       updates let the clock change every minute
+#   "inkplate10_grey" - Inkplate 10, 1200×825, 8 greys; full refreshes only
 profile = "e6_7in3"
 
 # How the screen is mounted:
@@ -98,7 +101,22 @@ flip = false
 # Where the picture goes:
 #   "png"      - write a PNG file (for trying things out on a computer)
 #   "epd7in3e" - the PhotoPainter's 7.3" E6 (Spectra 6) e-paper panel
+#   "http"     - serve frames over the network to a Wi-Fi screen such as the
+#                Inkplate 10 (firmware/inkplate10). Open
+#                http://<this computer>:<http_port>/frame.png to check it.
 driver = "png"
+
+# For the "http" driver: the network address and port to listen on.
+# "0.0.0.0" means every network interface. There's no password, so only use
+# this on your home network. The screen's URL goes in firmware secrets.h.
+http_bind = "0.0.0.0"
+http_port = 8080
+
+# For screens with fast partial updates (inkplate10_bw over "http"): seconds
+# between quick updates of the clock, aircraft positions and weather. Full
+# redraws, which also move the labels and NOTAMs on, still follow each
+# aerodrome's `refresh`.
+partial_interval = 60
 
 # For the "png" driver: the file to write. Relative to this config file.
 png_path = "out/yaft.png"
