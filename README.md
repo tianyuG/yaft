@@ -54,6 +54,18 @@ also clear ghosting, follow each aerodrome's `refresh`.
 3. Copy `firmware/inkplate10/secrets.example.h` to `secrets.h`, fill in your Wi-Fi details
    and yaft's URL, then flash `firmware/inkplate10/inkplate10.ino`.
 
+The screen can join your home Wi-Fi (give the Pi a reserved IP in your router), or its own
+network run by the Pi. For the latter, plug a USB Wi-Fi dongle that supports access-point
+mode (e.g. RT5370) into the Pi through a micro-USB OTG adapter, then run:
+
+```bash
+./deploy/hotspot.sh
+```
+
+The Pi's built-in Wi-Fi stays on your home network and the dongle serves a `yaft-screen`
+network, where the Pi is `10.42.0.1`. The script prints the lines for `secrets.h`, picks a
+channel away from your home Wi-Fi and is safe to re-run; `--remove` undoes it.
+
 The Inkplate's three touch pads send *previous*, *redraw now* and *next*. The same server
 takes these commands from anything else on your network:
 
