@@ -135,6 +135,9 @@ Without them, yaft uses DejaVu (Pi) or Arial/Menlo (Mac).
 
 ## Install on the Pi
 
+For a first install from a blank SD card, follow [INITIAL_SETUP.md](INITIAL_SETUP.md).
+In short:
+
 ```bash
 git clone <this repo> ~/yaft && cd ~/yaft
 ./deploy/install.sh --volatile-journal
