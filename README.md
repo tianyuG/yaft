@@ -1,12 +1,14 @@
 # yaft
 
-Yet Another Flight Tracker: an ATC-style radar and airport information board for the
+Yet Another Flight Tracker: an ATC-style radar and airport information board on an
+[Inkplate 10](https://www.crowdsupply.com/soldered/inkplate-10) (9.7" black-and-white
+e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W. It also drives the
 [Waveshare RPi Zero PhotoPainter](https://www.waveshare.com/wiki/RPi_Zero_PhotoPainter)
-(7.3" E6 / Spectra 6 colour e-paper, 800×480) on a Raspberry Pi Zero W.
+(7.3" E6 colour e-paper) directly, but that panel's 12 s full refresh makes it a slow clock.
 
 ```
 ┌──────────────────────────────┬──────────────────┐
-│                              │ 20:24        Z-5 │  clock box (turns red/yellow on alerts)
+│                              │ 20:24        Z-5 │  clock box (changes colour on alerts)
 │   radar map of the airspace  │ ☾ H 55° L 28° 11kt│
 │   - range rings, compass     ├──────────────────┤
 │   - water, highways, runways │ ALERT (if any)   │
@@ -47,8 +49,9 @@ With `inkplate10_bw`, quick partial updates (about 0.6 s) refresh the clock, air
 positions and weather every `partial_interval` seconds. Full refreshes (about 1.6 s), which
 also clear ghosting, follow each aerodrome's `refresh`.
 
-1. In `config.toml`, set `profile = "inkplate10_bw"` and `driver = "http"`, and delete the
-   E6 colours from `[theme]`. Check it at `http://<pi>:8080/frame.png`.
+1. Install yaft on the Pi (see below). The example config already uses
+   `profile = "inkplate10_bw"` and `driver = "http"`. Check the frame at
+   `http://<pi>:8080/frame.png`.
 2. Install the Soldered Inkplate board package and library in the Arduino IDE. Pick the
    board entry that matches your Inkplate 10 revision.
 3. Copy `firmware/inkplate10/secrets.example.h` to `secrets.h`, fill in your Wi-Fi details
@@ -78,10 +81,12 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 
 ## How it works
 
-- **Redraw cadence.** The panel has no partial refresh: every update is a ~12 s full-screen
-  flash, and Waveshare recommends at least 3 minutes between refreshes. yaft redraws every
+- **Redraw cadence.** A full redraw, which moves labels, zoom and NOTAMs on, happens every
   `refresh` seconds (never less than `min_refresh`). Each redraw is timed to *finish* on the
-  minute, and the clock shows the time at which it finishes.
+  minute, and the clock shows the time at which it finishes. On the Inkplate, quick partial
+  updates keep the clock, aircraft and weather current in between. The PhotoPainter has no
+  partial refresh: every update is a ~12 s full-screen flash, and Waveshare recommends at
+  least 3 minutes between them.
 - **Zoom and rotation.** Each aerodrome has a radius range and a cap on full labels. The map
   starts at the smallest radius (doubling from `min_radius`) holding `min_aircraft`. Every
   aircraft inside it is drawn, and up to `max_aircraft` get a full datablock, with priority
@@ -120,7 +125,8 @@ cp config.example.toml config.toml        # then edit it
 .venv/bin/python -m yaft check-config
 .venv/bin/python -m yaft prefetch         # airport database + map outlines into cache/
 .venv/bin/python -m yaft render -o out/live.png
-.venv/bin/python -m yaft run              # keeps redrawing out/yaft.png
+.venv/bin/python -m yaft run              # serves frames at http://localhost:8080/frame.png
+.venv/bin/python -m yaft run --display png  # or keeps redrawing out/yaft.png
 .venv/bin/python -m pytest
 ```
 
@@ -131,8 +137,13 @@ Without them, yaft uses DejaVu (Pi) or Arial/Menlo (Mac).
 
 ```bash
 git clone <this repo> ~/yaft && cd ~/yaft
-./deploy/install.sh --volatile-journal    # add --rtc to enable the board's real-time clock
+./deploy/install.sh --volatile-journal
+./deploy/hotspot.sh                       # optional: the Inkplate's own network on a USB dongle
 ```
+
+For a PhotoPainter instead, use `./deploy/install.sh --photopainter --volatile-journal`
+(add `--rtc` to enable its real-time clock). That installs Waveshare's driver and sets the
+E6 profile in `config.toml`.
 
 Then edit `config.toml` (and `secrets.toml` for NOTAMs). Run `prefetch` on your computer and
 copy `cache/` across, because Overpass downloads are slow from a Pi Zero. Start the service:
@@ -152,8 +163,8 @@ src/yaft/
   app.py             gathers each frame; poll + redraw loops
   providers/         one module per data source (all behind small interfaces)
   render/            map, datablocks, panel, icons, palette quantization
-  display/           png (simulator) and epd7in3e (PhotoPainter)
-deploy/              install.sh, systemd unit
+  display/           http (Inkplate), png (simulator) and epd7in3e (PhotoPainter)
+deploy/              install.sh, hotspot.sh, systemd unit
 firmware/inkplate10/ Arduino sketch: fetch frames from yaft over Wi-Fi and show them
 tests/fixtures/      recorded responses for offline renders and tests
 ```

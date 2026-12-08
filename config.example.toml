@@ -88,7 +88,7 @@ cache_dir = "cache"
 #   "inkplate10_bw"   - Inkplate 10, 1200×825, black and white; fast partial
 #                       updates let the clock change every minute
 #   "inkplate10_grey" - Inkplate 10, 1200×825, 8 greys; full refreshes only
-profile = "e6_7in3"
+profile = "inkplate10_bw"
 
 # How the screen is mounted:
 #   "landscape" - map on the left, information panel on the right
@@ -104,7 +104,7 @@ flip = false
 #   "http"     - serve frames over the network to a Wi-Fi screen such as the
 #                Inkplate 10 (firmware/inkplate10). Open
 #                http://<this computer>:<http_port>/frame.png to check it.
-driver = "png"
+driver = "http"
 
 # For the "http" driver: the network address and port to listen on.
 # "0.0.0.0" means every network interface. There's no password, so only use
@@ -121,9 +121,10 @@ partial_interval = 60
 # For the "png" driver: the file to write. Relative to this config file.
 png_path = "out/yaft.png"
 
-# The fewest seconds allowed between two screen redraws. Each redraw makes the
-# whole panel flash for ~12 s and Waveshare recommends at least 180 s between
-# refreshes. Every aerodrome's `refresh` must be at least this.
+# The fewest seconds allowed between two full screen redraws. Every
+# aerodrome's `refresh` must be at least this. A full refresh flashes the whole
+# panel (~1.6 s on the Inkplate, ~12 s on the PhotoPainter, where Waveshare
+# recommends at least 180 s between refreshes).
 min_refresh = 180
 
 # Roughly how many seconds a redraw takes (drawing + panel refresh). The clock
@@ -299,61 +300,64 @@ max_aircraft = 6
 #  [theme]: colours and text sizes
 #
 #  Each panel can only show certain colours:
-#    e6_7in3:       "black", "white", "red", "yellow", "green", "blue"
-#    grey16_10in3:  "black", "dark", "grey", "light", "white" (or grey0 … grey15)
-#  Delete a colour line to use the panel's default for it, which you'll want
-#  for most of them after changing `profile`. Avoid yellow on white and blue on
-#  black on the E6: they are hard to read on e-paper.
+#    inkplate10_bw:    "black", "white"
+#    inkplate10_grey:  "black", "dark", "grey", "light", "white" (or grey0 … grey7)
+#    grey16_10in3:     "black", "dark", "grey", "light", "white" (or grey0 … grey15)
+#    e6_7in3:          "black", "white", "red", "yellow", "green", "blue"
+#  A colour that's commented out or missing uses the panel's own default; the
+#  values shown are the black-and-white defaults. Uncomment a line to change
+#  it. On the E6, avoid yellow on white and blue on black: they're hard to read.
 # -----------------------------------------------------------------------------
 [theme]
 
 # Clock box (top right) normally.
-clock_bg = "black"
-clock_fg = "white"
+# clock_bg = "black"
+# clock_fg = "white"
 
 # Clock box while a Severe or Extreme alert is active.
-clock_bg_severe = "red"
-clock_fg_severe = "white"
+# clock_bg_severe = "white"
+# clock_fg_severe = "black"
 
 # Clock box while a Moderate or Minor alert is active.
-clock_bg_moderate = "yellow"
-clock_fg_moderate = "black"
+# clock_bg_moderate = "white"
+# clock_fg_moderate = "black"
 
 # Right-hand panel background and text.
-panel_bg = "white"
-panel_fg = "black"
+# panel_bg = "white"
+# panel_fg = "black"
 
 # Section headings in the panel (METAR, NOTAM).
-heading_fg = "blue"
+# heading_fg = "black"
 
 # The alert block under the clock.
-alert_bg = "red"
-alert_fg = "white"
+# alert_bg = "black"
+# alert_fg = "white"
 
 # Map background (a dark "radar scope" look by default).
-map_bg = "black"
+# map_bg = "black"
 
-# Map outlines: water, major roads, runways.
-map_water = "blue"
-map_roads = "yellow"
-map_runways = "white"
+# Map outlines: water, major roads, runways. In black and white they're told
+# apart by line style (dotted water, dashed roads) instead of colour.
+# map_water = "white"
+# map_roads = "white"
+# map_runways = "white"
 
 # Range rings, their distance labels and the compass ticks.
-map_rings = "green"
+# map_rings = "white"
 
 # Aircraft symbols and labels.
-target_fg = "white"
+# target_fg = "white"
 
 # Short labels (aircraft without a full label).
-target_reduced_fg = "green"
+# target_reduced_fg = "white"
 
 # Aircraft type chip (e.g. A321) in a full label.
-chip_bg = "white"
-chip_fg = "black"
+# chip_bg = "white"
+# chip_fg = "black"
 
 # Labels of aircraft squawking an emergency.
-emergency_bg = "red"
-emergency_fg = "white"
+# emergency_bg = "white"
+# emergency_fg = "black"
 
 # Text size (pixels) of aircraft labels on the map.
 datablock_font_size = 12

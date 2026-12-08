@@ -41,6 +41,7 @@ def test_refresh_must_be_shorter_than_duration():
 
 def test_low_contrast_warns():
     raw = example()
+    raw["config"]["display"].update(profile="e6_7in3", driver="png")
     raw["theme"]["panel_fg"] = "yellow"
     c = config.parse(raw)
     assert any("panel_fg" in w for w in c.warnings)
@@ -78,9 +79,11 @@ def test_scheduler_rotation_override_and_notams():
 
 def test_theme_colours_checked_against_panel_palette():
     raw = example()
-    raw["config"]["display"]["profile"] = "grey16_10in3"
+    raw["config"]["display"]["profile"] = "inkplate10_bw"
+    raw["theme"]["alert_bg"] = "red"
     with pytest.raises(ConfigError, match="can't show"):
-        config.parse(raw)  # the example's theme uses E6 colours like "red"
+        config.parse(raw)  # black and white only
+    raw["config"]["display"].update(profile="grey16_10in3", driver="png")
     del raw["theme"]
     raw["theme"] = {"map_bg": "grey3"}
     c = config.parse(raw)
