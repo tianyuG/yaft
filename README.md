@@ -54,7 +54,8 @@ also clear ghosting, follow each aerodrome's `refresh`.
 3. Copy `firmware/inkplate10/secrets.example.h` to `secrets.h`, fill in your Wi-Fi details
    and yaft's URL, then flash `firmware/inkplate10/inkplate10.ino`.
 
-The same server takes remote commands, so anything on your network can switch aerodromes:
+The Inkplate's three touch pads send *previous*, *redraw now* and *next*. The same server
+takes these commands from anything else on your network:
 
 ```bash
 curl -X POST --data next http://<pi>:8080/command
@@ -149,7 +150,7 @@ tests/fixtures/      recorded responses for offline renders and tests
 
 - **Emergency flight view:** jump to a full-screen view of an emergency aircraft.
 - **FlightWall Mini mode:** direction arrows relative to `facing`, plus climb/level/descent shapes.
-- **Remote control:** `POST /command` (`next` or `previous`) works with the `http` driver.
+- **Remote control:** `POST /command` (`next`, `previous`, `refresh`) and the Inkplate touch pads work with the `http` driver.
   Still to do: jumping to a specific aerodrome, and USB.
 - **FAA NAS Status:** airport delays and airline events.
 - **10.3" IT8951 driver:** with partial refresh, so the clock can update every minute

@@ -271,7 +271,9 @@ class App:
         g = self.cfg.config
         d = g.display
         expected = float(d.expected_refresh_seconds)
-        is_png = display.name == "png"
+        # Manual commands redraw almost at once on screens that refresh quickly;
+        # slow colour panels still respect min_refresh.
+        manual_floor = 5 if display.name == "png" else 10 if self.cfg.profile.partial_refresh else d.min_refresh
         last_draw = -math.inf
         next_draw = time.monotonic()  # draw straight away at start-up
         next_poll = time.monotonic() + g.aircraft.poll_interval
@@ -304,14 +306,14 @@ class App:
                 if was_quiet and not quiet:  # quiet hours just ended: catch up straight away
                     next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 was_quiet = quiet
-                # ---- commands (buttons, and later USB/network remotes)
+                # ---- commands: buttons, Inkplate touch pads, POST /command
                 try:
                     while True:
                         cmd = self.commands.get_nowait()
+                        log.info("command: %s", cmd)
                         if cmd in ("next", "previous"):
                             self.scheduler.step(+1 if cmd == "next" else -1, now)
-                        floor = 5 if is_png else d.min_refresh
-                        next_draw = max(now, last_draw + floor)
+                        next_draw = max(now, last_draw + manual_floor)
                 except queue.Empty:
                     pass
                 if self.scheduler.tick(now) and not quiet:

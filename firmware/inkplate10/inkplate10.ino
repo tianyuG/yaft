@@ -12,6 +12,10 @@
  *   "bw1"   1 bit per pixel, rows padded to whole bytes, MSB first, 1 = black
  *   "grey3" 4 bits per pixel, high nibble first, 0 = black ... 7 = white
  *
+ * Touch pads (boards with the internal expander fitted) send commands to yaft:
+ *   PAD1 = previous aerodrome, PAD2 = redraw now, PAD3 = next aerodrome.
+ * Swap the PAD_* defines below if yours are labelled the other way round.
+ *
  * Build with the Soldered Inkplate Arduino library and board package; pick the
  * board entry that matches your Inkplate 10 revision. Copy secrets.example.h
  * to secrets.h first.
@@ -26,6 +30,12 @@
 static const uint32_t POLL_MS = 5000;           // how often to ask for a new frame
 static const int MAX_PARTIALS = 30;             // force a full refresh after this many partial updates
 static const uint32_t WIFI_TIMEOUT_MS = 30000;
+static const uint32_t FAST_POLL_MS = 500;       // poll quickly for a while after a touch
+static const uint32_t FAST_POLL_FOR_MS = 15000;
+
+#define PAD_PREVIOUS PAD1
+#define PAD_REFRESH PAD2
+#define PAD_NEXT PAD3
 
 Inkplate display(INKPLATE_1BIT);
 
@@ -79,6 +89,37 @@ static bool connectWifi() {
     uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_TIMEOUT_MS) delay(250);
     return WiFi.status() == WL_CONNECTED;
+}
+
+// ---------------------------------------------------------------- touch pads -> POST /command
+
+static bool sendCommand(const char *cmd) {
+    HTTPClient http;
+    http.setTimeout(5000);
+    if (!http.begin(String(YAFT_URL) + "/command")) return false;
+    http.addHeader("Content-Type", "text/plain");
+    int code = http.POST((uint8_t *)cmd, strlen(cmd));
+    http.end();
+    Serial.printf("command %s -> %d\n", cmd, code);
+    return code == 200;
+}
+
+// Returns the command for a pad that was just touched (released -> touched), or nullptr.
+static const char *touchedCommand() {
+    static bool wasDown[3] = {false, false, false};
+    static uint32_t lastFire = 0;
+    const uint8_t pads[3] = {PAD_PREVIOUS, PAD_REFRESH, PAD_NEXT};
+    const char *cmds[3] = {"previous", "refresh", "next"};
+    const char *fired = nullptr;
+    for (int i = 0; i < 3; i++) {
+        bool down = display.readTouchpad(pads[i]);
+        if (down && !wasDown[i] && millis() - lastFire > 400) {  // 400 ms debounce
+            fired = cmds[i];
+            lastFire = millis();
+        }
+        wasDown[i] = down;
+    }
+    return fired;
 }
 
 // ---------------------------------------------------------------- fetching
@@ -154,8 +195,16 @@ void setup() {
 
 void loop() {
     static uint32_t lastPoll = 0;
-    if (lastPoll && millis() - lastPoll < POLL_MS) {
-        delay(50);
+    static uint32_t fastUntil = 0;
+
+    const char *cmd = touchedCommand();
+    if (cmd && connectWifi() && sendCommand(cmd)) {
+        fastUntil = millis() + FAST_POLL_FOR_MS;  // yaft redraws within seconds; pick it up quickly
+    }
+
+    uint32_t interval = millis() < fastUntil ? FAST_POLL_MS : POLL_MS;
+    if (lastPoll && millis() - lastPoll < interval) {
+        delay(30);
         return;
     }
     lastPoll = millis();

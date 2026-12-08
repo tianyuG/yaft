@@ -11,7 +11,7 @@ The screen polls `/frame.json` (a few bytes) and, when `id` changes, downloads
                        format "grey3": 4 bits per pixel (high nibble first),
                                       values 0 (black) to 7 (white)
   GET  /frame.png    the same frame as a PNG, for checking in a browser
-  POST /command      body "next" or "previous": change aerodrome (remote control)
+  POST /command      body "next", "previous" (change aerodrome) or "refresh" (redraw now)
 
 There is no authentication: bind it to your local network only.
 """
@@ -32,7 +32,7 @@ from .base import Display
 
 log = logging.getLogger(__name__)
 
-COMMANDS = {"next", "previous"}
+COMMANDS = {"next", "previous", "refresh"}
 
 
 def encode(image: Image.Image, pal: Palette) -> tuple[str, bytes]:

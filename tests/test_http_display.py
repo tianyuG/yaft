@@ -49,6 +49,8 @@ def test_server_serves_frames_and_commands():
         req = urllib.request.Request(base + "/command", data=b"next", method="POST")
         assert urllib.request.urlopen(req).read() == b"ok\n"
         assert q.get_nowait() == "next"
+        req = urllib.request.Request(base + "/command", data=b"refresh", method="POST")
+        assert urllib.request.urlopen(req).read() == b"ok\n" and q.get_nowait() == "refresh"
         disp.show(img)
         assert json.load(urllib.request.urlopen(base + "/frame.json"))["id"] == 2
     finally:
