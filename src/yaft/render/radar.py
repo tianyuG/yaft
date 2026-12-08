@@ -16,6 +16,9 @@ from .style import Style
 _DIRS = [(1, -1), (1, 0), (1, 1), (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1)]
 
 
+UNIT_TEXT = {"nm": "NM", "mi": "mi", "km": "km"}
+
+
 def _ring_step(radius: float) -> float:
     for step in (1, 2, 2.5, 5, 10, 15, 20, 25, 50, 100, 200):
         if radius / step <= 4:
@@ -100,8 +103,9 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
     img = Image.new("RGB", (size, size), c.map_bg)
     d = ImageDraw.Draw(img)
     proj = geo.Projection(data.center[0], data.center[1], data.radius_nm, size, up_deg=data.up_deg)
-    small = fonts.font("sans", st.s(11))
+    small = fonts.font("sans_italic", st.s(11))
     line_w = st.s(1)
+    unit = UNIT_TEXT.get(data.radius_unit, data.radius_unit)
     mid = size / 2
 
     def px(line):
@@ -151,7 +155,11 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         a = math.radians(-50)
         lx, ly = mid + r * math.cos(a) + st.s(2), mid + r * math.sin(a) - st.s(12)
         if 0 < lx < size - st.s(20) and st.s(14) < ly < size - st.s(14):
-            fonts.text(d, (lx, ly), f"{step * k:g}", font=small, fill=c.map_rings)
+            ring_label = f"{step * k:g}{unit}"
+            # a background patch keeps the label readable where roads or rivers cross it
+            d.rectangle((lx - 1, ly + st.s(2), lx + small.getlength(ring_label) + 1,
+                         ly + fonts.line_height(small) - 1), fill=c.map_bg)
+            fonts.text(d, (lx, ly), ring_label, font=small, fill=c.map_rings)
         k += 1
 
     # ---- compass ticks
@@ -184,9 +192,22 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
             rr = st.s(rr)
             d.ellipse((ex - rr, ey - rr, ex + rr, ey + rr), outline=c.emergency_bg, width=st.s(2))
 
+    # ---- corner box (bottom left): airport code, then data time, radius and aircraft count.
+    # Laid out now so aircraft labels steer clear of it; drawn last, on top.
+    bold = fonts.font("sans_bold", st.s(20))
+    tiny = fonts.font("sans", st.s(11))
+    status = [
+        f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else "") + (f"  ·  {data.note}" if data.note else ""),
+        f"R {radius_u:g} {unit}  ·  {len(data.aircraft)} ac",
+    ]
+    pad, label_h, tiny_h = st.s(8), st.s(26), fonts.line_height(tiny)
+    box_w = max([bold.getlength(data.corner_label)] + [tiny.getlength(t) for t in status]) + 2 * pad
+    box_h = label_h + len(status) * tiny_h + st.s(6)
+    box = (0, size - box_h, box_w, size)
+
     # ---- aircraft symbols and heading vectors
     placed: list[tuple[float, float, float, float]] = []
-    reserved = [(0, size - st.s(34), st.s(150), size), (0, 0, st.s(140), st.s(18)), (size - st.s(120), 0, size, st.s(18))]
+    reserved = [(box[0], box[1] - st.s(2), box[2] + st.s(2), box[3])]
     targets = []
     for ac in data.aircraft:
         x, y = proj.project(ac.lat, ac.lon)
@@ -239,20 +260,14 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         placed.append(rect)
 
     # ---- overlays
-    bold = fonts.font("sans_bold", st.s(20))
-    label = data.corner_label
-    box_h = st.s(32)
-    d.rectangle((0, size - box_h, bold.getlength(label) + st.s(16), size), fill=c.map_bg, outline=c.map_rings,
-                width=line_w)
-    fonts.text(d, (st.s(8), size - box_h + st.s(3)), label, font=bold, fill=c.target_fg)
-
-    tiny = fonts.font("sans", st.s(11))
+    d.rectangle(box, fill=c.map_bg, outline=c.map_rings, width=line_w)
+    fonts.text(d, (pad, box[1] + st.s(3)), data.corner_label, font=bold, fill=c.target_fg)
     stale_col = c.emergency_bg if not st.pal.greyscale else c.target_fg
-    fonts.text(d, (st.s(4), st.s(3)), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else "")
-           + (f"  ·  {data.note}" if data.note else ""), font=tiny,
-           fill=stale_col if data.stale else c.map_rings)
-    rtxt = f"R {radius_u:g} {data.radius_unit.upper()}  ·  {len(data.aircraft)} ac"
-    fonts.text(d, (size - st.s(4) - tiny.getlength(rtxt), st.s(3)), rtxt, font=tiny, fill=c.map_rings)
+    y = box[1] + label_h
+    for i, t in enumerate(status):
+        fill = stale_col if (i == 0 and data.stale) else c.map_rings
+        fonts.text(d, (pad, y), t, font=tiny, fill=fill)
+        y += tiny_h
     credit = "© OpenStreetMap · adsb.lol"
     fonts.text(d, (size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
     return img
