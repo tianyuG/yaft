@@ -1,6 +1,11 @@
 """Flight routes (origin–destination) for airline callsigns, from adsbdb.com's
 crowd-sourced database. A route is hidden when it's unknown or when the
-aircraft's position doesn't fit it (stale or wrong database entry)."""
+aircraft's position doesn't fit it (stale or wrong database entry). When only
+one end is known the other shows as "???" (e.g. "ROA–???").
+
+Aircraft with no route can get one end from the airport being shown: something
+climbing away from it at low altitude just left it, and something descending
+towards it is about to land there."""
 
 from __future__ import annotations
 
@@ -14,6 +19,20 @@ log = logging.getLogger(__name__)
 
 URL = "https://api.adsbdb.com/v0/callsign/{callsign}"
 TTL = 6 * 3600
+UNKNOWN = "???"
+
+# How close to the shown airport, how low and how fast climbing or descending an
+# aircraft must be to count as just departed from / about to land at it.
+NEAR_AIRPORT_NM = 6
+NEAR_AIRPORT_MAX_FT = 5000
+NEAR_AIRPORT_MIN_FPM = 300
+
+
+def route_text(origin: str | None, dest: str | None) -> str:
+    """'RIC–ATL', 'ROA–???', '???–ATL', or '' when neither end is known."""
+    if not origin and not dest:
+        return ""
+    return f"{origin or UNKNOWN}–{dest or UNKNOWN}"
 
 
 def plausible(a: Aircraft, origin: tuple[float, float], dest: tuple[float, float]) -> bool:
@@ -40,15 +59,34 @@ class Routes:
         if not fr:
             return ""
         o, d = fr.get("origin") or {}, fr.get("destination") or {}
-        try:
-            if not plausible(a, (o["latitude"], o["longitude"]), (d["latitude"], d["longitude"])):
+        code = lambda x: (x.get("iata_code") or x.get("icao_code") or None) if isinstance(x, dict) else None  # noqa: E731
+        oc, dc = code(o), code(d)
+        if oc and dc:
+            try:
+                if not plausible(a, (o["latitude"], o["longitude"]), (d["latitude"], d["longitude"])):
+                    return ""
+            except (KeyError, TypeError):
                 return ""
-        except (KeyError, TypeError):
-            return ""
-        code = lambda x: x.get("iata_code") or x.get("icao_code") or "?"  # noqa: E731
-        return f"{code(o)}–{code(d)}"
+        return route_text(oc, dc)
 
     def fill(self, aircraft: list[Aircraft]) -> None:
         for a in aircraft:
             if a.is_airline:
                 a.route = self.lookup(a)
+
+
+def infer_from_airport(aircraft: list[Aircraft], airport) -> None:
+    """Give aircraft without a route the shown airport as their origin (climbing
+    out of it) or destination (descending into it)."""
+    code = airport.iata or airport.icao or airport.ident
+    for a in aircraft:
+        if a.route or a.on_ground or a.altitude_ft is None or a.vertical_rate_fpm is None:
+            continue
+        if a.altitude_ft > NEAR_AIRPORT_MAX_FT:
+            continue
+        if geo.distance_nm(a.lat, a.lon, airport.lat, airport.lon) > NEAR_AIRPORT_NM:
+            continue
+        if a.vertical_rate_fpm >= NEAR_AIRPORT_MIN_FPM:
+            a.route = route_text(code, None)
+        elif a.vertical_rate_fpm <= -NEAR_AIRPORT_MIN_FPM:
+            a.route = route_text(None, code)

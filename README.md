@@ -6,20 +6,16 @@ e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W. It also drives the
 [Waveshare RPi Zero PhotoPainter](https://www.waveshare.com/wiki/RPi_Zero_PhotoPainter)
 (7.3" E6 colour e-paper) directly, but that panel's 12 s full refresh makes it a slow clock.
 
-```
-┌──────────────────────────────┬──────────────────┐
-│                              │ 20:24        Z-5 │  clock box (changes colour on alerts)
-│   radar map of the airspace  │ ☾ H 55° L 28° 11kt│
-│   - range rings, compass     ├──────────────────┤
-│   - water, highways, runways │ ALERT (if any)   │
-│   - aircraft with ATC-style  │ ROA/KROA Roanoke…│
-│     datablocks:              │ METAR …          │
-│       DAL1214 [A321]         │ NOTAM …          │
-│       RIC–ATL                │                  │
-│       350▲452 247            │           2 of 5 │
-│ ROA/KROA                     │                  │
-└──────────────────────────────┴──────────────────┘
-```
+![yaft on the Inkplate 10: radar map of Roanoke (KROA) on the left; clock, weather, runways, METAR and NOTAMs on the right](docs/screenshot-kroa.png)
+
+*Roanoke (ROA/KROA) as the Inkplate 10 shows it, rendered by yaft from recorded
+aircraft and weather data, with NOTAMs copied from FAA NOTAM Search.*
+
+- **Left:** a radar map of the airspace: range rings, compass, water, highways and runways,
+  and every aircraft in range. Some get a full ATC-style datablock (callsign and type, route,
+  then flight level, ground speed and heading); the rest get a short label.
+- **Right:** the clock (with the zone offset, and weather underneath), any weather alert,
+  the airport, its runways, the METAR (raw and decoded) and a page of NOTAMs.
 
 ## Screens
 

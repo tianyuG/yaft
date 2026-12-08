@@ -15,9 +15,8 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# fonts are fetched by scripts/fetch_fonts.sh, not committed
-assets/fonts/*.ttf
-assets/fonts/*.otf
+# fonts are local files (licences vary; scripts/fetch_fonts.sh gets the open ones), not committed
+assets/fonts/*
 
 # Inkplate firmware secrets
 firmware/**/secrets.h

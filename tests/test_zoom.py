@@ -74,3 +74,21 @@ def test_aircraft_beyond_max_radius_ignored():
     rot = ZoomRotator.from_settings(10, 20, min_aircraft=1, max_aircraft=6)
     f = rot.next_frame([Target("x", 30), Target("y", 5)])
     assert f.full == ["y"]
+
+
+def test_split_commercial_alternates_groups():
+    airline = [Target(f"a{i}", 5 + i, commercial=True) for i in range(4)]
+    other = [Target(f"g{i}", 5.5 + i, commercial=False) for i in range(3)]
+    z = ZoomRotator([10, 20], min_aircraft=1, max_aircraft=20, split_commercial=True)
+    first = z.next_frame(airline + other)
+    second = z.next_frame(airline + other)
+    assert set(first.full) == {"a0", "a1", "a2", "a3"}  # 5–8 NM, inside 10 NM
+    assert set(second.full) == {"g0", "g1", "g2"}
+    assert set(first.reduced) == set(second.full)
+
+
+def test_split_commercial_skips_an_empty_group():
+    airline = [Target(f"a{i}", 3, commercial=True) for i in range(2)]
+    z = ZoomRotator([10], min_aircraft=1, max_aircraft=20, split_commercial=True)
+    assert set(z.next_frame(airline).full) == {"a0", "a1"}
+    assert set(z.next_frame(airline).full) == {"a0", "a1"}  # no "other" traffic: airlines again

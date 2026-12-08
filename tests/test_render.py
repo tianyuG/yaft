@@ -38,13 +38,16 @@ def test_frames_are_deterministic(tmp_path):
 
 
 def test_notam_pages_fit_and_advance(app):
-    # The fixture's middle NOTAM is deliberately too long to share a page, so each gets its own.
+    # How many fit depends on the space left, so check the pages rather than their exact split.
     shown = []
-    for _ in range(4):
+    for _ in range(6):
         d = app.gather(NOW)
         render(d, app.cfg)
         shown.append(d.panel.notam_shown)
-    assert shown == [[0], [1], [2], [0]]
+    n_pages = next(i for i, page in enumerate(shown) if i and page[0] == 0)
+    assert 1 < n_pages <= 3  # the fixture's long middle NOTAM can't share a page with the first
+    assert [i for page in shown[:n_pages] for i in page] == [0, 1, 2]  # every NOTAM, in order, once
+    assert shown[n_pages:2 * n_pages] == shown[:n_pages]  # then round again
 
 
 def test_notam_pages_pack_short_notams(app):
@@ -102,3 +105,58 @@ def test_profiles_and_orientations(profile, orientation, size, palette):
     assert img.size == size
     assert set(c for _, c in img.getcolors(1 << 22)) <= set(palette.colours.values())
     assert to_native(img, cfg).size == (cfg.profile.width, cfg.profile.height)
+
+
+def test_font_weights_fall_back_and_glyph_font_fills_gaps(tmp_path):
+    from yaft.config import FontFamily, FontsConfig
+    from yaft.render import fonts
+
+    mono = Path("/System/Library/Fonts/Menlo.ttc")
+    if not mono.exists():
+        pytest.skip("needs macOS's Menlo")
+    try:
+        fonts.configure(FontsConfig(mono=FontFamily(regular=f"{mono}#0", bold=f"{mono}#1"), glyph=f"{mono}#0"))
+        light, regular = fonts.font("mono_light", 20), fonts.font("mono", 20)
+        assert light.main is regular.main  # no light weight: regular stands in
+        assert fonts.font("mono_extrabold_italic", 20).main is fonts.font("mono_bold", 20).main
+        assert fonts.font("clock", 20).main is fonts.font("sans_extrabold", 20).main
+        with pytest.raises(KeyError):
+            fonts.font("serif", 20)
+    finally:
+        fonts.configure(FontsConfig())
+
+
+def test_glyph_font_used_for_missing_characters():
+    from yaft.config import FontsConfig
+    from yaft.render import fonts
+
+    b612 = fonts.ASSETS / "B612Mono-Regular.ttf"
+    menlo = Path("/System/Library/Fonts/Menlo.ttc")
+    if not (b612.exists() and menlo.exists()):
+        pytest.skip("needs B612 Mono in assets/fonts and macOS's Menlo")
+    try:
+        fonts.configure(FontsConfig(glyph=str(menlo)))
+        f = fonts.font("mono", 20)
+        runs = f.runs("UP ▲ 350")
+        assert [seg for seg, _ in runs] == ["UP ", "▲", " 350"]
+        assert runs[1][1] is f.glyph and runs[0][1] is f.main
+    finally:
+        fonts.configure(FontsConfig())
+
+
+def test_decoded_metar_reads_as_one_sentence():
+    from yaft.render.panel import decoded_sentence
+    assert decoded_sentence(["Wind VRB 3 kt", "Vis 10+ SM", "Sky clear", "Temp 8°C / dew -1°C"]) == \
+        "Wind VRB 3 kt, vis 10+ SM, sky clear, temp 8°C / dew -1°C"
+    assert decoded_sentence(["Wind calm", "VFR only"]) == "Wind calm, VFR only"
+
+
+def test_every_stop_shows_its_runways(app):
+    seen = {}
+    for stop in app.scheduler.stops:
+        app.scheduler.index = app.scheduler.stops.index(stop)
+        d = app.gather(NOW)
+        seen[stop.key] = (d.panel.airport.ident, [r.name for r in d.panel.runways])
+    # the watched aerodrome and the home stop (which uses the nearest airport) both get runways
+    assert seen["KROA"] == ("KROA", ["06/24", "16/34"])
+    assert seen["HOME"][1]

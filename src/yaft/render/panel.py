@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 from ..timefmt import clock_text
 from . import fonts
 from .icons import draw_icon
+from ..providers.airports import surface_text
 from .model import PanelData
 from .style import Style
 
@@ -68,24 +69,24 @@ def clock_box(d: ImageDraw.ImageDraw, p: PanelData, st: Style, x: int, y: int, w
     y0 = y + s(6) - bbox[1] + (s(56) - (bbox[3] - bbox[1])) / 2
     fonts.draw_tabular(d, (x0, y0), text, big, fg)
     sx = x0 + tw + s(10)
-    d.text((sx, y + s(10)), p.zulu, font=side, fill=fg)
+    fonts.text(d, (sx, y + s(10)), p.zulu, font=side, fill=fg)
     if ampm:
-        d.text((sx, y + s(36)), ampm, font=side, fill=fg)
+        fonts.text(d, (sx, y + s(36)), ampm, font=side, fill=fg)
 
     row_y = y + s(66)
-    f = fonts.font("sans", s(17))
+    f = fonts.font("sans_bold", s(17))
     wx = p.weather
     xx = x + s(PAD)
     if wx:
         draw_icon(d, wx.icon, xx, row_y - s(1), s(26), fg, bg, wx.is_day)
         xx += s(32)
-        d.text((xx, row_y + s(3)), f"H {_temp(wx.high_f, p.units_temp)}  L {_temp(wx.low_f, p.units_temp)}",
+        fonts.text(d, (xx, row_y + s(3)), f"H {_temp(wx.high_f, p.units_temp)}  L {_temp(wx.low_f, p.units_temp)}",
                font=f, fill=fg)
         wind = _wind(p)
         if wind:
-            d.text((x + w - s(PAD) - f.getlength(wind), row_y + s(3)), wind, font=f, fill=fg)
+            fonts.text(d, (x + w - s(PAD) - f.getlength(wind), row_y + s(3)), wind, font=f, fill=fg)
     else:
-        d.text((xx, row_y + s(3)), "weather unavailable", font=f, fill=fg)
+        fonts.text(d, (xx, row_y + s(3)), "weather unavailable", font=f, fill=fg)
     return y + h
 
 
@@ -113,10 +114,10 @@ def alert_block(d, p: PanelData, st: Style, x: int, y: int, w: int) -> int:
     d.rectangle((x, y, x + w, y + h), fill=c.alert_bg)
     yy = y + s(5)
     for ln in title:
-        d.text((x + s(PAD), yy), ln, font=title_f, fill=c.alert_fg)
+        fonts.text(d, (x + s(PAD), yy), ln, font=title_f, fill=c.alert_fg)
         yy += fonts.line_height(title_f)
     for ln in body:
-        d.text((x + s(PAD), yy), ln, font=body_f, fill=c.alert_fg)
+        fonts.text(d, (x + s(PAD), yy), ln, font=body_f, fill=c.alert_fg)
         yy += fonts.line_height(body_f)
     return y + h
 
@@ -128,19 +129,19 @@ def airport_header(d, p: PanelData, st: Style, x: int, y: int, w: int) -> int:
     left, inner = x + s(PAD), w - 2 * s(PAD)
     if p.airport:
         code = p.airport.code_pair
-        d.text((left, y), code, font=code_f, fill=c.panel_fg)
+        fonts.text(d, (left, y), code, font=code_f, fill=c.panel_fg)
         nx = left + code_f.getlength(code) + s(8)
         lines = fonts.wrap(p.airport.short_name, name_f, x + w - s(PAD) - nx)
         if len(lines) > 1:  # name goes under the code instead
             y += fonts.line_height(code_f)
             for ln in fonts.wrap(p.airport.short_name, name_f, inner)[:2]:
-                d.text((left, y), ln, font=name_f, fill=c.panel_fg)
+                fonts.text(d, (left, y), ln, font=name_f, fill=c.panel_fg)
                 y += fonts.line_height(name_f)
         else:
-            d.text((nx, y + s(4)), lines[0], font=name_f, fill=c.panel_fg)
+            fonts.text(d, (nx, y + s(4)), lines[0], font=name_f, fill=c.panel_fg)
             y += fonts.line_height(code_f)
     elif p.place_label:
-        d.text((left, y), fonts.ellipsize(p.place_label, code_f, inner), font=code_f, fill=c.panel_fg)
+        fonts.text(d, (left, y), fonts.ellipsize(p.place_label, code_f, inner), font=code_f, fill=c.panel_fg)
         y += fonts.line_height(code_f)
     return y
 
@@ -153,10 +154,54 @@ def rule(d, st: Style, x: int, y: int, w: int) -> int:
 
 def heading(d, st: Style, x: int, y: int, w: int, text: str, right: str = "") -> int:
     f = fonts.font("sans_bold", st.s(13))
-    d.text((x + st.s(PAD), y), text, font=f, fill=st.c.heading_fg)
+    fonts.text(d, (x + st.s(PAD), y), text, font=f, fill=st.c.heading_fg)
     if right:
-        d.text((x + w - st.s(PAD) - f.getlength(right), y), right, font=f, fill=st.c.heading_fg)
+        fonts.text(d, (x + w - st.s(PAD) - f.getlength(right), y), right, font=f, fill=st.c.heading_fg)
     return y + fonts.line_height(f) + st.s(2)
+
+
+def runway_text(rw) -> str:
+    """'6,800 × 150 ft · asphalt, grooved · lit'"""
+    parts = []
+    if rw.length_ft:
+        parts.append(f"{rw.length_ft:,.0f} × {rw.width_ft:,.0f} ft")
+    if rw.surface:
+        parts.append(surface_text(rw.surface))
+    if rw.lighted:
+        parts.append("lit")
+    return " · ".join(parts)
+
+
+def runway_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_rows: int = 4) -> int:
+    """One line per runway, longest first: '06/24  6,800 × 150 ft · asphalt, grooved · lit'."""
+    if not p.runways:
+        return y
+    c, s = st.c, st.s
+    y = heading(d, st, x, y, w, "RUNWAYS" if len(p.runways) > 1 else "RUNWAY")
+    name_f, info_f = fonts.font("sans_bold", s(14)), fonts.font("sans", s(14))
+    left, right = x + s(PAD), x + w - s(PAD)
+    rows = p.runways if len(p.runways) <= max_rows else p.runways[:max_rows - 1]
+    name_w = max(name_f.getlength(rw.name) for rw in rows) + s(8)
+    for rw in rows:
+        fonts.text(d, (left, y), rw.name, font=name_f, fill=c.panel_fg)
+        info = fonts.ellipsize(runway_text(rw), info_f, right - left - name_w)
+        fonts.text(d, (left + name_w, y), info, font=info_f, fill=c.panel_fg)
+        y += fonts.line_height(info_f)
+    if len(rows) < len(p.runways):
+        fonts.text(d, (left, y), f"+{len(p.runways) - len(rows)} more", font=info_f, fill=c.panel_fg)
+        y += fonts.line_height(info_f)
+    return y
+
+
+def decoded_sentence(parts: list[str]) -> str:
+    """['Wind 310° 10 kt', 'Vis 10+ SM', 'Sky clear'] -> 'Wind 310° 10 kt, vis 10+ SM, sky clear'.
+    Only an ordinary capitalised word is lowered, so 'VRB' or 'SM' stay as they are."""
+    out = []
+    for i, part in enumerate(parts):
+        if i and len(part) > 1 and part[0].isupper() and part[1].islower():
+            part = part[0].lower() + part[1:]
+        out.append(part)
+    return ", ".join(out)
 
 
 def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines: int = 10) -> int:
@@ -170,11 +215,11 @@ def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines:
         cw = cf.getlength(m.flight_category) + s(10)
         right = x + w - s(PAD)
         d.rectangle((right - cw, top, right, top + s(16)), fill=cat[0], outline=c.panel_fg, width=s(1))
-        d.text((right - cw + s(5), top + s(1)), m.flight_category, font=cf, fill=cat[1])
+        fonts.text(d, (right - cw + s(5), top + s(1)), m.flight_category, font=cf, fill=cat[1])
     inner = w - 2 * s(PAD)
     if m is None:
         f = fonts.font("sans", s(15))
-        d.text((x + s(PAD), y), "no METAR available", font=f, fill=c.panel_fg)
+        fonts.text(d, (x + s(PAD), y), "no METAR available", font=f, fill=c.panel_fg)
         return y + fonts.line_height(f)
     decoded = p.metar_style in ("decoded", "both") and bool(m.decoded)
     lines: list[tuple[str, object]] = []
@@ -182,15 +227,15 @@ def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines:
         rf = fonts.font("mono", s(13))
         lines += [(ln, rf) for ln in fonts.wrap(m.raw, rf, inner)[:4]]
     if decoded:
-        df = fonts.font("sans", s(14))
+        df = fonts.font("sans_italic", s(14))
         if lines:
             lines.append(("", None))  # a little space between the raw report and its decoding
-        lines += [(fonts.ellipsize(ln, df, inner), df) for ln in m.decoded]
+        lines += [(ln, df) for ln in fonts.wrap(decoded_sentence(m.decoded), df, inner)]
     for ln, f in lines[:max_lines]:
         if f is None:
             y += s(4)
             continue
-        d.text((x + s(PAD), y), ln, font=f, fill=c.panel_fg)
+        fonts.text(d, (x + s(PAD), y), ln, font=f, fill=c.panel_fg)
         y += fonts.line_height(f)
     return y
 
@@ -230,7 +275,7 @@ def notam_section(d, p: PanelData, st: Style, x: int, y: int, w: int, bottom: in
     msg_f = fonts.font("sans", s(15))
     if p.notam_error or not p.notams:
         y = heading(d, st, x, y, w, "NOTAM")
-        d.text((x + s(PAD), y), "NOTAMs unavailable" if p.notam_error else "No active NOTAMs",
+        fonts.text(d, (x + s(PAD), y), "NOTAMs unavailable" if p.notam_error else "No active NOTAMs",
                font=msg_f, fill=c.panel_fg)
         return bottom
     footer_f = fonts.font("sans_bold", s(12))
@@ -251,20 +296,20 @@ def notam_section(d, p: PanelData, st: Style, x: int, y: int, w: int, bottom: in
     yy = top
     for i in page:
         n = p.notams[i]
-        d.text((left, yy), n.number, font=head_f, fill=c.heading_fg)
+        fonts.text(d, (left, yy), n.number, font=head_f, fill=c.heading_fg)
         until = ""
         if n.end:
             this_year = p.clock is not None and n.end.year == p.clock.year
             until = f"until {n.end:%d %b %H:%MZ}" if this_year else f"until {n.end:%d %b %Y}"
         if until:
-            d.text((left + inner - small_f.getlength(until), yy), until, font=small_f, fill=c.panel_fg)
+            fonts.text(d, (left + inner - small_f.getlength(until), yy), until, font=small_f, fill=c.panel_fg)
         yy += fonts.line_height(head_f)
         yy = _notam_text(d, n.text, p.notam_overflow, st, left, yy, inner, avail_bottom)
         yy += s(NOTAM_GAP)
 
     if len(pages) > 1:
         pager = f"page {page_no + 1} of {len(pages)}"
-        d.text((x + w - s(PAD) - footer_f.getlength(pager), footer_y), pager, font=footer_f, fill=c.heading_fg)
+        fonts.text(d, (x + w - s(PAD) - footer_f.getlength(pager), footer_y), pager, font=footer_f, fill=c.heading_fg)
     return bottom
 
 
@@ -285,7 +330,7 @@ def _notam_text(d, text: str, overflow: str, st: Style, x: int, top: int, width:
         lines = lines[:fit]
         lines[-1] = fonts.ellipsize(lines[-1] + " …", f, width)
     for i, ln in enumerate(lines):
-        d.text((x, top + i * lh), ln, font=f, fill=st.c.panel_fg)
+        fonts.text(d, (x, top + i * lh), ln, font=f, fill=st.c.panel_fg)
     return top + len(lines) * lh
 
 
@@ -308,6 +353,8 @@ def _stack(d, p: PanelData, st: Style, w: int, h: int):
     y = airport_header(d, p, st, 0, y, w)
     y = rule(d, st, 0, y, w)
     if p.airport:
+        if p.runways:
+            y = rule(d, st, 0, runway_section(d, p, st, 0, y, w), w)
         y = metar_section(d, p, st, 0, y, w)
         y = rule(d, st, 0, y, w)
         if p.notams_enabled:
@@ -339,6 +386,8 @@ def _columns(d, p: PanelData, st: Style, w: int, h: int):
     if not airport_in_col1:
         y = rule(d, st, x2, airport_header(d, p, st, x2, y, col2 - gap), col2 - gap)
     if p.airport:
+        if p.runways:
+            y = rule(d, st, x2, runway_section(d, p, st, x2, y, col2 - gap, max_rows=3), col2 - gap)
         y = metar_section(d, p, st, x2, y, col2 - gap, max_lines=8)
         if p.notams_enabled and not three:
             notam_section(d, p, st, x2, rule(d, st, x2, y, col2 - gap), col2 - gap, h)

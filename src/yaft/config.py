@@ -85,6 +85,7 @@ class GeneralConfig:
     notam_overflow: str = "truncate"
     alert_min_severity: str = "Moderate"
     cache_dir: str = "cache"
+    runway_refresh_days: float = 7
     display: DisplayConfig = field(default_factory=DisplayConfig)
     aircraft: AircraftConfig = field(default_factory=AircraftConfig)
     earthquake: EarthquakeConfig = field(default_factory=EarthquakeConfig)
@@ -102,6 +103,7 @@ class StopSettings:
     max_radius: float = 50
     min_aircraft: int = 3
     max_aircraft: int = 6
+    split_commercial: bool = False  # alternate full labels: airline flights, then everything else
 
 
 @dataclass
@@ -115,6 +117,31 @@ class AerodromesConfig:
     show_home_airspace: bool = False
     home: StopSettings = field(default_factory=lambda: StopSettings(duration=900, max_radius=40))
     watch: list[AerodromeConfig] = field(default_factory=list)
+
+
+WEIGHTS = ("light", "regular", "bold", "extrabold")
+FONT_STYLES = tuple(s for w in WEIGHTS for s in (w, "italic" if w == "regular" else f"{w}_italic"))
+
+
+@dataclass
+class FontFamily:
+    """Font files for one family, by weight. Empty = fall back (see render/fonts.py)."""
+
+    regular: str = ""
+    italic: str = ""
+    bold: str = ""
+    bold_italic: str = ""
+    light: str = ""
+    light_italic: str = ""
+    extrabold: str = ""
+    extrabold_italic: str = ""
+
+
+@dataclass
+class FontsConfig:
+    sans: FontFamily = field(default_factory=FontFamily)
+    mono: FontFamily = field(default_factory=FontFamily)
+    glyph: str = ""  # used for any character the sans or mono font doesn't have
 
 
 @dataclass
@@ -143,6 +170,7 @@ class Theme:
     emergency_fg: str = ""
     datablock_font_size: int = 12
     compass_ticks: bool = True
+    fonts: FontsConfig = field(default_factory=FontsConfig)
 
 
 @dataclass
@@ -197,7 +225,7 @@ def _build(cls, data: Any, where: str, problems: list[str]):
         f = known[key]
         default = getattr(cls(), key)
         if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, ButtonsConfig, QuietHoursConfig,
-                                StopSettings)):
+                                StopSettings, FontsConfig, FontFamily)):
             kwargs[key] = _build(type(default), value, f"{where}.{key}", problems)
             continue
         if isinstance(default, list):
@@ -222,6 +250,33 @@ def _build(cls, data: Any, where: str, problems: list[str]):
             continue
         kwargs[key] = value
     return cls(**kwargs)
+
+
+def _resolve_font(value: str, base_dir: Path) -> tuple[str, bool]:
+    """Make a font path absolute (relative paths are relative to the config file).
+    A ".ttc" collection may end in "#N" to pick its Nth font. Returns (path, exists)."""
+    path, sep, index = value.rpartition("#") if "#" in value else (value, "", "")
+    p = Path(path).expanduser()
+    if not p.is_absolute():
+        p = base_dir / p
+    return str(p) + (sep + index), p.is_file()
+
+
+def _check_fonts(fonts: FontsConfig, base_dir: Path, warnings: list[str]):
+    for fam in ("sans", "mono"):
+        family = getattr(fonts, fam)
+        for style in FONT_STYLES:
+            value = getattr(family, style)
+            if value:
+                path, ok = _resolve_font(value, base_dir)
+                setattr(family, style, path if ok else "")
+                if not ok:
+                    warnings.append(f"[theme.fonts.{fam}] `{style}` file {value!r} not found; using a fallback")
+    if fonts.glyph:
+        path, ok = _resolve_font(fonts.glyph, base_dir)
+        if not ok:
+            warnings.append(f"[theme.fonts] `glyph` file {fonts.glyph!r} not found; missing characters may show as boxes")
+        fonts.glyph = path if ok else ""
 
 
 def _choice(problems, where, key, value, allowed):
@@ -288,6 +343,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     _choice(problems, "config", "metar_style", g.metar_style, ["raw", "decoded", "both"])
     _choice(problems, "config", "notam_overflow", g.notam_overflow, ["truncate", "shrink"])
     _choice(problems, "config", "alert_min_severity", g.alert_min_severity, SEVERITIES)
+    if g.runway_refresh_days <= 0:
+        problems.append("[config] `runway_refresh_days` must be more than 0")
 
     d = g.display
     _choice(problems, "config.display", "profile", d.profile, list(PROFILES))
@@ -354,6 +411,7 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
                             + ", or delete the line to use the panel's default")
     if theme.datablock_font_size < 8:
         problems.append("[theme] `datablock_font_size` must be at least 8")
+    _check_fonts(theme.fonts, base_dir, warnings)
     if not problems:
         pairs = [
             ("clock_fg", "clock_bg"), ("clock_fg_severe", "clock_bg_severe"),

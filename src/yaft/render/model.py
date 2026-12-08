@@ -6,7 +6,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 
 from ..providers.aircraft import Aircraft
-from ..providers.airports import Airport
+from ..providers.airports import Airport, Runway
 from ..providers.basemap import Layer
 from ..providers.metar import Metar
 from ..providers.notam import Notam
@@ -42,6 +42,7 @@ class PanelData:
     alert_level: str | None = None  # "severe" | "moderate" | None
     airport: Airport | None = None
     place_label: str = ""
+    runways: list[Runway] = field(default_factory=list)
     metar: Metar | None = None
     metar_style: str = "raw"
     notams_enabled: bool = False

@@ -23,7 +23,7 @@ from .providers.geocode import geocode
 from .providers.http import Http
 from .providers.metar import MetarSource
 from .providers.notam import FaaNotams
-from .providers.routes import Routes
+from .providers.routes import Routes, infer_from_airport
 from .providers.weather import NWS, Alert
 from .render.model import MapData, PanelData, ScreenData
 from .render.screen import render, to_native
@@ -57,7 +57,11 @@ class App:
             self.home_label = g.location
         log.info("home location %.4f, %.4f", *self.home)
 
-        self.airports = AirportDB.load(self.cache_dir, None if offline else http)
+        self.airports = AirportDB.load(self.cache_dir, None if offline else http,
+                                       runway_max_age_s=g.runway_refresh_days * 86400)
+        if self.airports.runways_csv is None:
+            log.warning("no runway data in %s/ourairports; the RUNWAYS section is hidden until "
+                        "`python -m yaft prefetch` downloads it", self.cache_dir)
         self.aircraft = AircraftSource(http, g.aircraft.url)
         self.routes = Routes(http) if g.aircraft.routes else None
         self.weather = NWS(http, *self.home)
@@ -151,7 +155,8 @@ class App:
 
         planes, stale = self._fetch_aircraft(stop)
         if advance or stop.last_frame is None:
-            frame = stop.rotator.next_frame([Target(a.hex, a.distance_nm, a.is_emergency) for a in planes])
+            frame = stop.rotator.next_frame(
+                [Target(a.hex, a.distance_nm, a.is_emergency, a.is_airline) for a in planes])
             stop.last_frame = frame
         else:
             frame = stop.last_frame
@@ -162,6 +167,8 @@ class App:
                 self.routes.fill([a for a in shown if a.hex in full])
             except Exception as e:  # noqa: BLE001
                 log.warning("routes: %s", e)
+        if stop.airport:
+            infer_from_airport([a for a in shown if a.hex in full], stop.airport)
         bm = self.basemap_for(stop)
 
         map_data = MapData(
@@ -202,6 +209,11 @@ class App:
         )
         if stop.airport:
             icao = stop.airport.icao or stop.airport.ident
+            try:
+                self.airports.refresh_runways()  # only downloads once the list is `runway_refresh_days` old
+                panel.runways = self.airports.runways(stop.airport.ident)
+            except Exception as e:  # noqa: BLE001
+                log.warning("runways: %s", e)
             try:
                 panel.metar = self.metar.fetch(icao)
             except Exception as e:  # noqa: BLE001

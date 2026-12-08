@@ -9,11 +9,12 @@ from __future__ import annotations
 import csv
 import logging
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import geo
-from .http import Http
+from .http import FetchError, Http
 
 log = logging.getLogger(__name__)
 
@@ -53,19 +54,55 @@ class Airport:
         return TYPE_RANK.get(self.type, 0)
 
 
+SURFACES = [  # OurAirports surface code prefix -> plain words (codes vary a lot between sources)
+    ("ASP", "asphalt"), ("BIT", "asphalt"), ("CON", "concrete"), ("PEM", "asphalt and concrete"),
+    ("TURF", "grass"), ("GRS", "grass"), ("GRASS", "grass"), ("GRV", "gravel"), ("GRAVEL", "gravel"),
+    ("DIRT", "dirt"), ("SAND", "sand"), ("WATER", "water"), ("SNOW", "snow"), ("ICE", "ice"),
+]
+
+
+def surface_text(code: str) -> str:
+    """'ASPH-G' -> 'asphalt, grooved'; unknown codes are shown as they are."""
+    c = code.strip().upper()
+    if not c:
+        return ""
+    main, _, extra = c.partition("-")
+    words = next((w for prefix, w in SURFACES if main.startswith(prefix)), code.strip().lower())
+    if extra == "G":
+        words += ", grooved"
+    return words
+
+
 @dataclass
 class Runway:
     le_ident: str
     he_ident: str
-    le: tuple[float, float]
-    he: tuple[float, float]
+    le: tuple[float, float] | None  # threshold positions; None if the data has none
+    he: tuple[float, float] | None
     width_ft: float
+    length_ft: float | None = None
+    surface: str = ""  # OurAirports code, e.g. "ASPH-G"
+    lighted: bool = False
+
+    @property
+    def name(self) -> str:
+        """'06/24', or just one end if that's all there is."""
+        return "/".join(x for x in (self.le_ident, self.he_ident) if x)
+
+
+RUNWAY_RETRY_S = 6 * 3600  # after a failed runway download, wait this long before trying again
 
 
 class AirportDB:
     def __init__(self, airports: list[Airport], runways_csv: Path | None = None):
         self.airports = airports
         self.runways_csv = runways_csv
+        self._runways: dict[str, list[Runway]] = {}
+        # set by load(): where the runway file lives and how to refresh it
+        self._runways_path: Path | None = runways_csv
+        self._http: Http | None = None
+        self._runway_max_age_s = 7 * 86400.0
+        self._next_try = 0.0
         self._by_code: dict[str, Airport] = {}
         # Prefer bigger airports when codes collide (IATA codes are reused by tiny strips).
         for a in sorted(airports, key=lambda a: a.rank):
@@ -76,7 +113,10 @@ class AirportDB:
     # ---- loading
 
     @classmethod
-    def load(cls, cache_dir: Path, http: Http | None = None) -> "AirportDB":
+    def load(cls, cache_dir: Path, http: Http | None = None, runway_max_age_s: float = 7 * 86400) -> "AirportDB":
+        """Load the airport index (downloading it once if missing) and the runway
+        list, which is downloaded again once it's older than `runway_max_age_s`.
+        Without `http` (offline), whatever is in the cache is used as it is."""
         d = cache_dir / "ourairports"
         index = d / "airports.index.csv"
         runways = d / "runways.csv"
@@ -88,10 +128,34 @@ class AirportDB:
             http.download(BASE + "airports.csv", raw)
             build_index(raw, index)
             raw.unlink()
-        if not runways.exists() and http is not None:
-            log.info("downloading OurAirports runway list (~4 MB)…")
-            http.download(BASE + "runways.csv", runways)
-        return cls(read_index(index), runways if runways.exists() else None)
+        db = cls(read_index(index), runways if runways.exists() else None)
+        db._runways_path, db._http, db._runway_max_age_s = runways, http, runway_max_age_s
+        db.refresh_runways()
+        return db
+
+    def refresh_runways(self, now: float | None = None) -> bool:
+        """Download the runway list if it's missing or older than the configured
+        age. Cheap to call often: it only looks at the file's date. On failure the
+        old file is kept and the download isn't retried for a few hours.
+        Returns True if a new list was downloaded."""
+        path, http = self._runways_path, self._http
+        if path is None or http is None:
+            return False
+        now = time.time() if now is None else now
+        if path.exists() and now - path.stat().st_mtime < self._runway_max_age_s:
+            return False
+        if now < self._next_try:
+            return False
+        log.info("downloading OurAirports runway list (~4 MB)…")
+        try:
+            http.download(BASE + "runways.csv", path)
+        except FetchError as e:
+            self._next_try = now + RUNWAY_RETRY_S
+            log.warning("runway list: %s (keeping the old one)" if path.exists() else "runway list: %s", e)
+            return False
+        self.runways_csv = path
+        self._runways.clear()
+        return True
 
     # ---- queries
 
@@ -119,20 +183,36 @@ class AirportDB:
         return None
 
     def runways(self, ident: str) -> list[Runway]:
+        """Open runways at an airport, longest first. Read once per airport and kept
+        (the file is ~4 MB, slow to scan on a Pi Zero)."""
         if not self.runways_csv:
             return []
-        out = []
-        with open(self.runways_csv, newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if r["airport_ident"] != ident or r.get("closed") == "1":
-                    continue
-                try:
-                    le = (float(r["le_latitude_deg"]), float(r["le_longitude_deg"]))
-                    he = (float(r["he_latitude_deg"]), float(r["he_longitude_deg"]))
-                except ValueError:
-                    continue  # no threshold coordinates
-                out.append(Runway(r["le_ident"], r["he_ident"], le, he, float(r.get("width_ft") or 100)))
-        return out
+        if ident not in self._runways:
+            self._runways[ident] = sorted(_read_runways(self.runways_csv, ident),
+                                          key=lambda r: -(r.length_ft or 0))
+        return self._runways[ident]
+
+
+def _num(v: str) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _read_runways(path: Path, ident: str) -> list[Runway]:
+    out = []
+    with open(path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["airport_ident"] != ident or r.get("closed") == "1":
+                continue
+            lat1, lon1 = _num(r["le_latitude_deg"]), _num(r["le_longitude_deg"])
+            lat2, lon2 = _num(r["he_latitude_deg"]), _num(r["he_longitude_deg"])
+            ends = None not in (lat1, lon1, lat2, lon2)
+            out.append(Runway(r["le_ident"], r["he_ident"], (lat1, lon1) if ends else None,
+                              (lat2, lon2) if ends else None, _num(r.get("width_ft")) or 100,
+                              _num(r.get("length_ft")), r.get("surface", ""), r.get("lighted") == "1"))
+    return out
 
 
 def build_index(raw_csv: Path, index_csv: Path) -> None:

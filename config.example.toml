@@ -78,6 +78,11 @@ alert_min_severity = "Moderate"
 # location lookups). Relative paths are relative to this config file.
 cache_dir = "cache"
 
+# Days between downloads of the runway list (OurAirports, ~4 MB). Runways
+# rarely change, so it's only fetched again once the copy in the cache is this
+# old. Decimals are fine (0.5 = 12 hours).
+runway_refresh_days = 7
+
 
 # -----------------------------------------------------------------------------
 #  [config.display]: the screen and how often it redraws
@@ -158,7 +163,10 @@ source = "readsb"
 url = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
 
 # Look up flight routes (e.g. RIC-ATL) for airline flights. Routes come from a
-# crowd-sourced database and are hidden when unknown or implausible.
+# crowd-sourced database and are hidden when unknown or implausible. When only
+# one end is known the other shows as ??? (e.g. ROA-???). Any aircraft climbing
+# out of or descending into the airport on screen (within 6 NM, below 5,000 ft)
+# gets that airport as its origin or destination, even without a route.
 routes = true
 
 # How often, in seconds, to check aircraft between redraws. This draws nothing
@@ -261,6 +269,7 @@ min_radius = 10
 max_radius = 40
 min_aircraft = 3
 max_aircraft = 6
+split_commercial = false
 
 # One [[aerodromes.watch]] block per aerodrome, shown in the order listed.
 # Copy the whole block to add another.
@@ -289,6 +298,13 @@ max_radius = 50
 min_aircraft = 3
 max_aircraft = 6
 
+# true alternates the full labels by kind of flight: one redraw labels the
+# airline flights (callsigns like DAL1214), the next everything else (general
+# aviation, military, ...), each still up to `max_aircraft`. If one kind has
+# nothing in range, the other gets every redraw. false labels the nearest
+# aircraft that haven't had a label yet, of either kind.
+split_commercial = false
+
 # [[aerodromes.watch]]
 # identifier = "KIAD"
 # duration = 1800
@@ -297,6 +313,7 @@ max_aircraft = 6
 # max_radius = 60
 # min_aircraft = 4
 # max_aircraft = 6
+# split_commercial = false
 
 
 # -----------------------------------------------------------------------------
@@ -367,3 +384,45 @@ datablock_font_size = 12
 
 # Show compass ticks around the edge of the map.
 compass_ticks = true
+
+# -----------------------------------------------------------------------------
+#  [theme.fonts]: font files
+#
+#  Paths are absolute, or relative to this config file. For a .ttc font
+#  collection, add "#N" to pick its Nth font (counting from 0), e.g.
+#  "/System/Library/Fonts/Menlo.ttc#1".
+#
+#  Each family has up to four weights (light, regular, bold, extrabold), each
+#  with an italic. A missing one uses the nearest that is set: light -> regular,
+#  extrabold -> bold, italic -> upright. Leave a family out entirely to use the
+#  built-in choice (DejaVu on the Pi, Arial / Menlo on a Mac).
+# -----------------------------------------------------------------------------
+[theme.fonts]
+
+# Used for any character the sans or mono font doesn't have (arrows,
+# triangles, symbols). Menlo is macOS only; on the Pi use e.g.
+# "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf".
+glyph = "/System/Library/Fonts/Menlo.ttc"
+
+# Sans serif: the clock, panel text and headings, map compass and corner labels.
+[theme.fonts.sans]
+light = "assets/fonts/PPMori-Thin.ttf"
+light_italic = "assets/fonts/PPMori-ThinItalic.ttf"
+regular = "assets/fonts/PPMori-Book.ttf"
+italic = "assets/fonts/PPMori-BookItalic.ttf"
+bold = "assets/fonts/PPMori-Semibold.ttf"
+bold_italic = "assets/fonts/PPMori-SemiboldItalic.ttf"
+extrabold = "assets/fonts/PPMori-Black.ttf"
+extrabold_italic = "assets/fonts/PPMori-BlackItalic.ttf"
+
+# Monospace: aircraft labels, METAR and NOTAM text. B612 Mono comes in regular
+# and bold only, so light uses regular and extrabold uses bold.
+[theme.fonts.mono]
+regular = "assets/fonts/B612Mono-Regular.ttf"
+italic = "assets/fonts/B612Mono-Italic.ttf"
+bold = "assets/fonts/B612Mono-Bold.ttf"
+bold_italic = "assets/fonts/B612Mono-BoldItalic.ttf"
+# light = ""
+# light_italic = ""
+# extrabold = ""
+# extrabold_italic = ""

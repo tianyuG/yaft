@@ -29,7 +29,8 @@ class Stop:
 
     def __post_init__(self):
         self.rotator = ZoomRotator.from_settings(
-            self.min_radius_nm, self.max_radius_nm, self.settings.min_aircraft, self.settings.max_aircraft
+            self.min_radius_nm, self.max_radius_nm, self.settings.min_aircraft, self.settings.max_aircraft,
+            self.settings.split_commercial,
         )
 
     def enter(self) -> None:

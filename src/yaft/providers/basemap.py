@@ -116,6 +116,8 @@ def build(key: str, lat: float, lon: float, min_radius_nm: float, max_radius_nm:
     has_home_runway = any(abs(x) < 3 and abs(y) < 3 for r in raw.runways for x, y in r)
     if not has_home_runway and airports and airport_ident:
         for rw in airports.runways(airport_ident):
+            if rw.le is None or rw.he is None:
+                continue
             raw.runways.append([proj.xy_nm(*rw.le), proj.xy_nm(*rw.he)])
 
     layers = {}

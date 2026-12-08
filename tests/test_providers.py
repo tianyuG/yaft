@@ -93,3 +93,86 @@ def test_airport_lookup_and_names():
     a = db.find("ROA")
     assert a is db.find("KROA") and a.code_pair == "ROA/KROA"
     assert "Roanoke" in a.short_name and "Airport" not in a.short_name
+
+
+def test_partial_routes_use_question_marks():
+    from yaft.providers.routes import route_text
+    assert route_text("RIC", "ATL") == "RIC–ATL"
+    assert route_text("ROA", None) == "ROA–???"
+    assert route_text(None, "ATL") == "???–ATL"
+    assert route_text(None, None) == ""
+
+
+def test_route_lookup_with_one_end_missing():
+    from yaft.providers.routes import Routes
+
+    class OneEnd:
+        def get(self, url, **kw):
+            class R:
+                data = {"response": {"flightroute": {"origin": {"iata_code": "ROA", "latitude": 37.3,
+                                                                "longitude": -79.97}, "destination": None}}}
+            return R()
+
+    a = Aircraft("abc123", 37.4, -79.9, callsign="AAL1234")
+    assert Routes(OneEnd()).lookup(a) == "ROA–???"
+
+
+def test_route_inferred_from_climb_or_descent_near_airport():
+    from yaft.providers.airports import Airport
+    from yaft.providers.routes import infer_from_airport
+
+    roa = Airport("KROA", "KROA", "ROA", "medium_airport", "Roanoke", 37.3255, -79.9754, "US", "Roanoke")
+    up = Aircraft("1", 37.34, -79.96, registration="N1", altitude_ft=2500, vertical_rate_fpm=900)
+    down = Aircraft("2", 37.30, -79.99, registration="N2", altitude_ft=3000, vertical_rate_fpm=-700)
+    level = Aircraft("3", 37.33, -79.97, registration="N3", altitude_ft=3000, vertical_rate_fpm=0)
+    far = Aircraft("4", 37.9, -79.9, registration="N4", altitude_ft=2500, vertical_rate_fpm=900)
+    known = Aircraft("5", 37.34, -79.96, callsign="AAL1", altitude_ft=2500, vertical_rate_fpm=900, route="ROA–CLT")
+    infer_from_airport([up, down, level, far, known], roa)
+    assert (up.route, down.route, level.route, far.route, known.route) == ("ROA–???", "???–ROA", "", "", "ROA–CLT")
+
+
+def test_runways_from_fixture_and_surface_words():
+    from yaft.providers.airports import AirportDB, surface_text
+    from yaft.render.panel import runway_text
+    db = AirportDB.load(F / "cache")
+    rws = db.runways("KROA")
+    assert [r.name for r in rws] == ["06/24", "16/34"]  # longest first
+    assert runway_text(rws[0]) == "6,800 × 150 ft · asphalt, grooved · lit"
+    assert surface_text("CONC") == "concrete" and surface_text("TURF-F") == "grass" and surface_text("XYZ") == "xyz"
+
+
+def test_runway_list_only_downloaded_when_old(tmp_path):
+    import os
+    import shutil
+
+    from yaft.providers.airports import AirportDB
+    from yaft.providers.http import FetchError
+
+    d = tmp_path / "ourairports"
+    d.mkdir()
+    shutil.copy(F / "cache" / "ourairports" / "airports.index.csv", d)
+    runways = d / "runways.csv"
+    shutil.copy(F / "cache" / "ourairports" / "runways.csv", runways)
+
+    class CountingHttp:
+        calls, fail = 0, False
+
+        def download(self, url, dest):
+            self.calls += 1
+            if self.fail:
+                raise FetchError("offline")
+            shutil.copy(F / "cache" / "ourairports" / "runways.csv", dest)
+
+    http = CountingHttp()
+    db = AirportDB.load(tmp_path, http, runway_max_age_s=7 * 86400)
+    assert http.calls == 0  # fresh copy: no download at start
+    now = runways.stat().st_mtime
+    assert not db.refresh_runways(now + 6 * 86400) and http.calls == 0
+    assert db.refresh_runways(now + 8 * 86400) and http.calls == 1  # a week old: fetched again
+    assert db.runways("KROA")
+
+    os.utime(runways, (now, now))  # old again, and now the download fails
+    http.fail = True
+    assert not db.refresh_runways(now + 8 * 86400) and http.calls == 2
+    assert not db.refresh_runways(now + 8 * 86400 + 60) and http.calls == 2  # waits before retrying
+    assert db.runways("KROA")  # the old list is still used

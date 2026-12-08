@@ -5,6 +5,7 @@ from __future__ import annotations
 from PIL import Image
 
 from ..config import Config
+from . import fonts
 from .model import ScreenData
 from .panel import render_panel
 from .radar import render_map
@@ -12,6 +13,7 @@ from .style import Style
 
 
 def style_for(cfg: Config) -> Style:
+    fonts.configure(cfg.theme.fonts)
     p = cfg.profile
     return Style.build(cfg.theme, p.palette, p.text_scale)
 

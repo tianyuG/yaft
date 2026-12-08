@@ -71,17 +71,17 @@ class _Block:
                 d.rectangle((x - 2, y - 2, x + self.w + 2, y + self.h + 2), outline=self.fg,
                             width=max(2, self.st.s(2)))
         cx, cy = x + self.pad, y + self.pad
-        d.text((cx, cy), self.lines[0], font=self.font, fill=self.fg)
+        fonts.text(d, (cx, cy), self.lines[0], font=self.font, fill=self.fg)
         cx += self.font.getlength(self.lines[0]) + self.gap
         for chip in self.chips:
             cw = self.chip_font.getlength(chip) + self.gap
             top = cy + 1
             d.rectangle((cx, top, cx + cw, top + self.lh - 2), fill=self.chip_bg)
-            d.text((cx + self.gap / 2, top + (self.lh - 2 - fonts.line_height(self.chip_font)) / 2), chip,
+            fonts.text(d, (cx + self.gap / 2, top + (self.lh - 2 - fonts.line_height(self.chip_font)) / 2), chip,
                    font=self.chip_font, fill=self.chip_fg)
             cx += cw + self.gap
         for i, line in enumerate(self.lines[1:], start=1):
-            d.text((x + self.pad, cy + i * self.lh), line, font=self.font, fill=self.fg)
+            fonts.text(d, (x + self.pad, cy + i * self.lh), line, font=self.font, fill=self.fg)
         # climb/descent arrow after the flight level on the last line
         ac = self.ac
         if self.full and ac.vertical_rate_fpm is not None and abs(ac.vertical_rate_fpm) >= 300 and not ac.on_ground:
@@ -151,7 +151,7 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         a = math.radians(-50)
         lx, ly = mid + r * math.cos(a) + st.s(2), mid + r * math.sin(a) - st.s(12)
         if 0 < lx < size - st.s(20) and st.s(14) < ly < size - st.s(14):
-            d.text((lx, ly), f"{step * k:g}", font=small, fill=c.map_rings)
+            fonts.text(d, (lx, ly), f"{step * k:g}", font=small, fill=c.map_rings)
         k += 1
 
     # ---- compass ticks
@@ -166,7 +166,7 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         for deg, name in ((0, "N"), (90, "E"), (180, "S"), (270, "W")):
             a = math.radians(proj.screen_angle(deg) - 90)
             rr = r_out - st.s(20)
-            d.text((mid + math.cos(a) * rr - f.getlength(name) / 2, mid + math.sin(a) * rr - st.s(8)), name,
+            fonts.text(d, (mid + math.cos(a) * rr - f.getlength(name) / 2, mid + math.sin(a) * rr - st.s(8)), name,
                    font=f, fill=c.map_rings)
 
     # ---- centre marker
@@ -244,15 +244,15 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
     box_h = st.s(32)
     d.rectangle((0, size - box_h, bold.getlength(label) + st.s(16), size), fill=c.map_bg, outline=c.map_rings,
                 width=line_w)
-    d.text((st.s(8), size - box_h + st.s(3)), label, font=bold, fill=c.target_fg)
+    fonts.text(d, (st.s(8), size - box_h + st.s(3)), label, font=bold, fill=c.target_fg)
 
     tiny = fonts.font("sans", st.s(11))
     stale_col = c.emergency_bg if not st.pal.greyscale else c.target_fg
-    d.text((st.s(4), st.s(3)), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else "")
+    fonts.text(d, (st.s(4), st.s(3)), f"as of {data.as_of:%H:%M}Z" + ("  (old data)" if data.stale else "")
            + (f"  ·  {data.note}" if data.note else ""), font=tiny,
            fill=stale_col if data.stale else c.map_rings)
     rtxt = f"R {radius_u:g} {data.radius_unit.upper()}  ·  {len(data.aircraft)} ac"
-    d.text((size - st.s(4) - tiny.getlength(rtxt), st.s(3)), rtxt, font=tiny, fill=c.map_rings)
+    fonts.text(d, (size - st.s(4) - tiny.getlength(rtxt), st.s(3)), rtxt, font=tiny, fill=c.map_rings)
     credit = "© OpenStreetMap · adsb.lol"
-    d.text((size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
+    fonts.text(d, (size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
     return img
