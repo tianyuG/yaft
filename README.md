@@ -138,6 +138,7 @@ In short:
 git clone <this repo> ~/yaft && cd ~/yaft
 ./deploy/install.sh --volatile-journal
 ./deploy/hotspot.sh                       # optional: the Inkplate's own network on a USB dongle
+./deploy/hotspot-builtin.sh               # or: the same without a dongle (experimental)
 ```
 
 For a PhotoPainter instead, use `./deploy/install.sh --photopainter --volatile-journal`
@@ -163,7 +164,7 @@ src/yaft/
   providers/         one module per data source (all behind small interfaces)
   render/            map, datablocks, panel, icons, palette quantization
   display/           http (Inkplate), png (simulator) and epd7in3e (PhotoPainter)
-deploy/              install.sh, hotspot.sh, systemd unit
+deploy/              install.sh, hotspot.sh, hotspot-builtin.sh, systemd unit
 firmware/inkplate10/ Arduino sketch: fetch frames from yaft over Wi-Fi and show them
 tests/fixtures/      recorded responses for offline renders and tests
 ```
