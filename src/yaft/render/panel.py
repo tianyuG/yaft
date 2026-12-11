@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from PIL import Image, ImageDraw
 
-from ..timefmt import clock_text
+from ..timefmt import clock_text, date_text
 from . import fonts
 from .icons import draw_icon
 from ..providers.airports import surface_text
@@ -19,6 +19,7 @@ from .style import Style
 
 BASE_W = 320  # design width of the stacked panel
 CLOCK_H = 96
+DATE_H = 26  # added to the clock box when the date line is shown
 PAD = 8
 
 
@@ -54,7 +55,8 @@ def clock_box(d: ImageDraw.ImageDraw, p: PanelData, st: Style, x: int, y: int, w
         bg, fg = c.clock_bg_moderate, c.clock_fg_moderate
     else:
         bg, fg = c.clock_bg, c.clock_fg
-    h = s(CLOCK_H)
+    date_h = s(DATE_H) if p.date_format else 0
+    h = s(CLOCK_H) + date_h
     d.rectangle((x, y, x + w, y + h), fill=bg)
     if p.alert_level and st.pal.greyscale and bg == c.panel_bg:
         d.rectangle((x, y, x + w, y + h), outline=fg, width=s(4))  # no colour change to rely on
@@ -73,7 +75,13 @@ def clock_box(d: ImageDraw.ImageDraw, p: PanelData, st: Style, x: int, y: int, w
     if ampm:
         fonts.text(d, (sx, y + s(36)), ampm, font=side, fill=fg)
 
-    row_y = y + s(66)
+    if date_h:
+        # Kept even while the time isn't synced (blank then), so the layout doesn't jump.
+        date = "" if p.clock is None else date_text(p.clock, p.date_format)
+        df = fonts.font("sans_bold", s(19))
+        fonts.text(d, (x + (w - df.getlength(date)) / 2, y + s(67)), date, font=df, fill=fg)
+
+    row_y = y + s(66) + date_h
     f = fonts.font("sans_bold", s(17))
     wx = p.weather
     xx = x + s(PAD)

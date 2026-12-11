@@ -79,6 +79,7 @@ class GeneralConfig:
     facing: str = "S"
     map_up: str = "north"
     clock_24h: bool = True
+    date_format: str = "%-d %b %Y (%a)"
     units_temp: str = "F"
     units_wind: str = "kt"
     metar_style: str = "both"

@@ -160,3 +160,11 @@ def test_every_stop_shows_its_runways(app):
     # the watched aerodrome and the home stop (which uses the nearest airport) both get runways
     assert seen["KROA"] == ("KROA", ["06/24", "16/34"])
     assert seen["HOME"][1]
+
+
+def test_date_line_can_be_hidden():
+    cfg = config.load(F / "config.toml", F / "secrets.toml")
+    with_date = App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW).render_frame(NOW)
+    cfg.config.date_format = ""
+    without = App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW).render_frame(NOW)
+    assert with_date.tobytes() != without.tobytes()

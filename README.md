@@ -14,7 +14,7 @@ aircraft and weather data, with NOTAMs copied from FAA NOTAM Search.*
 - **Left:** a radar map of the airspace: range rings, compass, water, highways and runways,
   and every aircraft in range. Some get a full ATC-style datablock (callsign and type, route,
   then flight level, ground speed and heading); the rest get a short label.
-- **Right:** the clock (with the zone offset, and weather underneath), any weather alert,
+- **Right:** the clock (with the zone offset, and the date and weather underneath), any weather alert,
   the airport, its runways, the METAR (raw and decoded) and a page of NOTAMs.
 
 ## Screens
