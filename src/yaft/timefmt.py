@@ -33,6 +33,20 @@ def clock_text(t: dt.datetime, h24: bool) -> tuple[str, str]:
     return f"{h:>2}:{t.minute:02d}", "AM" if t.hour < 12 else "PM"
 
 
+DEFAULT_DATE_FORMAT = "%-d %b %Y (%a)"
+
+
+def date_text(t: dt.datetime, fmt: str) -> str:
+    """The date line under the clock, e.g. "11 Dec 2026 (Fri)" for the default format.
+
+    `fmt` is a strftime format. "%-d" (day without a leading zero) is handled here, so it
+    works on every platform, not only where the C library supports it.
+    """
+    if not fmt:
+        return ""
+    return t.strftime(fmt.replace("%-d", str(t.day)))
+
+
 def time_synced() -> bool:
     """True if the system clock is known to be correct (NTP-synchronised).
 

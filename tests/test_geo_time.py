@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 
 from yaft import geo
-from yaft.timefmt import clock_text, zulu_offset
+from yaft.timefmt import DEFAULT_DATE_FORMAT, clock_text, date_text, zulu_offset
 
 
 @pytest.mark.parametrize("minutes,expected", [
@@ -48,3 +48,11 @@ def test_simplify_keeps_ends():
     pts = [(0, 0), (1, 0.01), (2, 0), (3, 5), (4, 0)]
     s = geo.simplify(pts, 0.1)
     assert s[0] == (0, 0) and s[-1] == (4, 0) and (3, 5) in s and (1, 0.01) not in s
+
+
+def test_date_text():
+    t = dt.datetime(2026, 12, 11, 14, 5)
+    assert date_text(t, DEFAULT_DATE_FORMAT) == "11 Dec 2026 (Fri)"
+    assert date_text(t.replace(day=7), DEFAULT_DATE_FORMAT) == "7 Dec 2026 (Mon)"  # no leading zero
+    assert date_text(t, "%Y-%m-%d") == "2026-12-11"
+    assert date_text(t, "") == ""

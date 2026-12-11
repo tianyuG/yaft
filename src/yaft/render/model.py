@@ -38,6 +38,7 @@ class PanelData:
     weather: Weather | None
     units_temp: str
     units_wind: str
+    date_format: str = ""  # strftime format for the line under the clock; "" = no date line
     alerts: list[Alert] = field(default_factory=list)
     alert_level: str | None = None  # "severe" | "moderate" | None
     airport: Airport | None = None

@@ -202,7 +202,7 @@ class App:
             level = "severe" if alerts[0].rank >= 3 else "moderate"
 
         panel = PanelData(
-            clock=clock_time, clock_24h=g.clock_24h, zulu=zulu_offset(self.clock().utcoffset()),
+            clock=clock_time, clock_24h=g.clock_24h, date_format=g.date_format, zulu=zulu_offset(self.clock().utcoffset()),
             weather=weather, units_temp=g.units_temp, units_wind=g.units_wind, alerts=alerts, alert_level=level,
             airport=stop.airport, place_label=self.home_label, metar_style=g.metar_style,
             notams_enabled=self.notams is not None, notam_overflow=g.notam_overflow,
