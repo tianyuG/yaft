@@ -19,7 +19,7 @@ from .style import Style
 
 BASE_W = 320  # design width of the stacked panel
 CLOCK_H = 96
-DATE_H = 26  # added to the clock box when the date line is shown
+DATE_H = 24  # added to the clock box when the date line is shown
 PAD = 8
 
 
@@ -78,7 +78,7 @@ def clock_box(d: ImageDraw.ImageDraw, p: PanelData, st: Style, x: int, y: int, w
     if date_h:
         # Kept even while the time isn't synced (blank then), so the layout doesn't jump.
         date = "" if p.clock is None else date_text(p.clock, p.date_format)
-        df = fonts.font("sans_bold", s(19))
+        df = fonts.font("sans_bold", s(17))  # same as the weather row below
         fonts.text(d, (x + (w - df.getlength(date)) / 2, y + s(67)), date, font=df, fill=fg)
 
     row_y = y + s(66) + date_h
