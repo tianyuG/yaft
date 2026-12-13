@@ -32,6 +32,23 @@ def _overlap(a, b) -> float:
     return w * h if w > 0 and h > 0 else 0.0
 
 
+CLIMB, DESCENT, LEVEL = "▲", "▼", "="
+VERTICAL_RATE_FPM = 300  # slower than this counts as level flight
+
+
+def _trend(ac: Aircraft) -> str:
+    """One character after the flight level: climbing, descending, level, or blank
+    when on the ground or the vertical rate is unknown."""
+    vr = ac.vertical_rate_fpm
+    if vr is None or ac.on_ground:
+        return " "
+    if vr >= VERTICAL_RATE_FPM:
+        return CLIMB
+    if vr <= -VERTICAL_RATE_FPM:
+        return DESCENT
+    return LEVEL
+
+
 class _Block:
     """A datablock: measured before placement, drawn after."""
 
@@ -41,7 +58,7 @@ class _Block:
         fs = st.s(st.datablock_font_size)
         self.font = fonts.font("mono_bold" if full else "mono", fs)
         self.chip_font = fonts.font("mono_bold", max(8, fs - st.s(2)))
-        self.lh = fonts.line_height(self.font)
+        self.lh = st.spaced(fonts.line_height(self.font), st.datablock_line_spacing)
         self.pad = st.s(2)
         self.emergency = ac.is_emergency
         if self.emergency:
@@ -58,7 +75,7 @@ class _Block:
                 self.lines.append(ac.route)
             gs = f"{round(ac.ground_speed_kt):03d}" if ac.ground_speed_kt is not None else "---"
             hdg = f"{round(ac.track_deg) % 360:03d}" if ac.track_deg is not None else "---"
-            self.lines.append(f"{ac.flight_level}  {gs} {hdg}")
+            self.lines.append(f"{ac.flight_level} {_trend(ac)}{gs} {hdg}")
         self.gap = st.s(4)
         widths = [self.font.getlength(self.lines[0])
                   + sum(self.chip_font.getlength(ch) + 2 * self.gap for ch in self.chips)]
@@ -85,17 +102,6 @@ class _Block:
             cx += cw + self.gap
         for i, line in enumerate(self.lines[1:], start=1):
             fonts.text(d, (x + self.pad, cy + i * self.lh), line, font=self.font, fill=self.fg)
-        # climb/descent arrow after the flight level on the last line
-        ac = self.ac
-        if self.full and ac.vertical_rate_fpm is not None and abs(ac.vertical_rate_fpm) >= 300 and not ac.on_ground:
-            fl_w = self.font.getlength(ac.flight_level)
-            ax = x + self.pad + fl_w + self.font.getlength(" ") * 0.5 + 1
-            ay = cy + (len(self.lines) - 1) * self.lh + self.lh * 0.5
-            s = self.lh * 0.28
-            if ac.vertical_rate_fpm > 0:
-                d.polygon([(ax, ay + s), (ax + 2 * s, ay + s), (ax + s, ay - s)], fill=self.fg)
-            else:
-                d.polygon([(ax, ay - s), (ax + 2 * s, ay - s), (ax + s, ay + s)], fill=self.fg)
 
 
 def render_map(data: MapData, st: Style, size: int) -> Image.Image:
@@ -268,6 +274,6 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         fill = stale_col if (i == 0 and data.stale) else c.map_rings
         fonts.text(d, (pad, y), t, font=tiny, fill=fill)
         y += tiny_h
-    credit = "© OpenStreetMap · adsb.lol"
+    credit = "© OpenStreetMap contributors · adsb.lol"
     fonts.text(d, (size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
     return img

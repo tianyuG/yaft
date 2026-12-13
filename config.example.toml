@@ -363,7 +363,14 @@ split_commercial = false
 # emergency_fg = "black"
 
 # Text size (pixels) of aircraft labels on the map.
-datablock_font_size = 12
+datablock_font_size = 14
+
+# Extra space between the lines of an aircraft label, in the same units as
+# datablock_font_size (negative to tighten; 0 = the font's own line height).
+datablock_line_spacing = -2
+
+# The same for the monospaced text in the panel (raw METAR, NOTAMs).
+panel_mono_line_spacing = -2
 
 # Show compass ticks around the edge of the map.
 compass_ticks = true

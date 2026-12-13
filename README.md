@@ -11,7 +11,7 @@ aircraft and weather data, with NOTAMs copied from FAA NOTAM Search.*
 
 - **Left:** a radar map of the airspace: range rings, compass, water, highways and runways,
   and every aircraft in range. Some get a full ATC-style datablock (callsign and type, route,
-  then flight level, ground speed and heading); the rest get a short label.
+  then flight level, ▲/▼/= for climbing, descending or level, ground speed and heading); the rest get a short label.
 - **Right:** the clock (with the zone offset, and the date and weather underneath), any weather alert,
   the airport, its runways, the METAR (raw and decoded) and a page of NOTAMs.
 
@@ -103,7 +103,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 | Aircraft | [adsb.lol](https://adsb.lol) (readsb format; a local receiver works too) | no |
 | Routes | [adsbdb.com](https://www.adsbdb.com) | no |
 | Airports, runways | [OurAirports](https://ourairports.com/data/) | no |
-| Map outlines | OpenStreetMap via Overpass | no |
+| Map outlines | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass, © OpenStreetMap contributors (ODbL) | no |
 | Geocoding | US Census geocoder, OpenStreetMap Nominatim | no |
 | Weather, alerts | US National Weather Service | no |
 | METAR | aviationweather.gov | no |
@@ -127,6 +127,16 @@ cp config.example.toml config.toml        # then edit it
 The mono font (aircraft labels, METAR, NOTAM) is [Iosevka Term](https://github.com/be5invis/Iosevka),
 bundled in `assets/fonts` as a subset (Latin-1, punctuation, €, arrows, box/block/shape characters)
 under the SIL Open Font License (`assets/fonts/OFL-Iosevka.txt`).
+Its zero is baked to the `cv10` 37 variant (CSS `font-feature-settings: "cv10" 37`) so it
+can't be mistaken for an 8, with no need for OpenType support in Pillow; to change it, run
+`scripts/freeze_font_feature.py` on fresh Iosevka Term files. To remake the subset:
+
+```bash
+pyftsubset IosevkaTerm-Regular.ttf --layout-features='*' --no-hinting --name-IDs='*' \
+  --unicodes="U+0020-007E,U+00A0-00FF,U+2010-2027,U+2030-203A,U+20AC,U+2190-21FF,U+2500-25FF"
+python scripts/freeze_font_feature.py cv10=37 IosevkaTerm-Regular.subset.ttf   # likewise for each style
+```
+
 Optional: `scripts/fetch_fonts.sh` downloads Inter for the sans text.
 Without it, yaft uses DejaVu (Pi) or Arial (Mac).
 
@@ -174,3 +184,16 @@ tests/fixtures/      recorded responses for offline renders and tests
   Still to do: jumping to a specific aerodrome, and USB.
 - **FAA NAS Status:** airport delays and airline events.
 - **Countries besides the US:** weather, alert and geocoding providers.
+
+## Licence
+
+yaft is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+- **Map data:** © OpenStreetMap contributors. The water, highway and runway outlines come
+  from [OpenStreetMap](https://www.openstreetmap.org/copyright) and are available under the
+  Open Database License (ODbL). The radar map carries the credit in its bottom-right corner;
+  keep it if you change the layout. Outlines cached in `cache/` stay under the ODbL.
+- **Fonts:** the bundled Iosevka Term files in `assets/fonts` are under the SIL Open Font
+  License 1.1 (`assets/fonts/OFL-Iosevka.txt`), not the Apache License.
+- Other data sources (adsb.lol, adsbdb, OurAirports, NWS, aviationweather.gov, FAA, USGS)
+  have their own terms; check them before redistributing their data.

@@ -39,6 +39,8 @@ def test_frames_are_deterministic(tmp_path):
 
 def test_notam_pages_fit_and_advance(app):
     # How many fit depends on the space left, so check the pages rather than their exact split.
+    # At the font's own line height the three fixture NOTAMs need more than one page.
+    app.cfg.theme.panel_mono_line_spacing = 0
     shown = []
     for _ in range(6):
         d = app.gather(NOW)

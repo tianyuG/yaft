@@ -231,6 +231,7 @@ def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines:
         return y + fonts.line_height(f)
     decoded = p.metar_style in ("decoded", "both") and bool(m.decoded)
     lines: list[tuple[str, object]] = []
+    rf = None
     if p.metar_style in ("raw", "both") or not decoded:
         rf = fonts.font("mono", s(13))
         lines += [(ln, rf) for ln in fonts.wrap(m.raw, rf, inner)[:4]]
@@ -244,7 +245,7 @@ def metar_section(d, p: PanelData, st: Style, x: int, y: int, w: int, max_lines:
             y += s(4)
             continue
         fonts.text(d, (x + s(PAD), y), ln, font=f, fill=c.panel_fg)
-        y += fonts.line_height(f)
+        y += st.spaced(fonts.line_height(f), st.panel_mono_line_spacing) if f is rf else fonts.line_height(f)
     return y
 
 
@@ -260,7 +261,8 @@ def notam_pages(notams, st: Style, width: int, height: int) -> list[list[int]]:
     width × height at the normal text size. One too long for a page of its own
     gets a page to itself (and is cut short or shrunk when drawn)."""
     head_f, _, body_f = _notam_fonts(st)
-    head_h, line_h, gap = fonts.line_height(head_f), fonts.line_height(body_f), st.s(NOTAM_GAP)
+    head_h, gap = fonts.line_height(head_f), st.s(NOTAM_GAP)
+    line_h = st.spaced(fonts.line_height(body_f), st.panel_mono_line_spacing)
     pages: list[list[int]] = []
     page: list[int] = []
     used = 0
@@ -328,7 +330,7 @@ def _notam_text(d, text: str, overflow: str, st: Style, x: int, top: int, width:
     min_size = st.s(10) if overflow == "shrink" else size
     while True:
         f = fonts.font("mono", size)
-        lh = fonts.line_height(f)
+        lh = st.spaced(fonts.line_height(f), st.panel_mono_line_spacing)
         lines = fonts.wrap(text, f, width)
         fit = max(1, (bottom - top) // lh)
         if len(lines) <= fit or size <= min_size:

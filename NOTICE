@@ -1,0 +1,15 @@
+yaft
+Copyright 2026 Tianyu
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party material:
+
+- Iosevka Term fonts (assets/fonts/IosevkaTerm-*.ttf), subset from Iosevka by
+  Renzhi Li (Belleve Invis), under the SIL Open Font License 1.1
+  (assets/fonts/OFL-Iosevka.txt). Modified: subset, and the zero is fixed to
+  its cv10=37 variant (scripts/freeze_font_feature.py).
+
+- Map outlines are downloaded at run time from OpenStreetMap,
+  © OpenStreetMap contributors, available under the Open Database License
+  (https://www.openstreetmap.org/copyright).
