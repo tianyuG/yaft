@@ -268,6 +268,6 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         fill = stale_col if (i == 0 and data.stale) else c.map_rings
         fonts.text(d, (pad, y), t, font=tiny, fill=fill)
         y += tiny_h
-    credit = "© OpenStreetMap · adsb.lol"
+    credit = "© OpenStreetMap contributors · adsb.lol"
     fonts.text(d, (size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
     return img

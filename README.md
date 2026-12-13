@@ -103,7 +103,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 | Aircraft | [adsb.lol](https://adsb.lol) (readsb format; a local receiver works too) | no |
 | Routes | [adsbdb.com](https://www.adsbdb.com) | no |
 | Airports, runways | [OurAirports](https://ourairports.com/data/) | no |
-| Map outlines | OpenStreetMap via Overpass | no |
+| Map outlines | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass, © OpenStreetMap contributors (ODbL) | no |
 | Geocoding | US Census geocoder, OpenStreetMap Nominatim | no |
 | Weather, alerts | US National Weather Service | no |
 | METAR | aviationweather.gov | no |
@@ -174,3 +174,16 @@ tests/fixtures/      recorded responses for offline renders and tests
   Still to do: jumping to a specific aerodrome, and USB.
 - **FAA NAS Status:** airport delays and airline events.
 - **Countries besides the US:** weather, alert and geocoding providers.
+
+## Licence
+
+yaft is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+- **Map data:** © OpenStreetMap contributors. The water, highway and runway outlines come
+  from [OpenStreetMap](https://www.openstreetmap.org/copyright) and are available under the
+  Open Database License (ODbL). The radar map carries the credit in its bottom-right corner;
+  keep it if you change the layout. Outlines cached in `cache/` stay under the ODbL.
+- **Fonts:** the bundled Iosevka Term files in `assets/fonts` are under the SIL Open Font
+  License 1.1 (`assets/fonts/OFL-Iosevka.txt`), not the Apache License.
+- Other data sources (adsb.lol, adsbdb, OurAirports, NWS, aviationweather.gov, FAA, USGS)
+  have their own terms; check them before redistributing their data.
