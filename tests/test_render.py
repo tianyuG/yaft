@@ -8,9 +8,9 @@ from yaft.app import App
 from yaft.providers.aircraft import Aircraft
 from yaft.providers.http import FixtureHttp
 from yaft.providers.weather import Alert
-from yaft.render.palette import E6, GREY16
+from yaft.render.palette import BW, GREY8
 
-COLOURS = E6.colours
+COLOURS = BW.colours
 from yaft.render.screen import render
 
 F = Path(__file__).parent / "fixtures"
@@ -25,7 +25,7 @@ def app():
 
 def test_fixture_frame_uses_only_panel_colours(app):
     img = app.render_frame(NOW)
-    assert img.size == (800, 480)
+    assert img.size == (1200, 825)
     assert set(c for _, c in img.getcolors(1 << 20)) <= set(COLOURS.values())
 
 
@@ -73,10 +73,12 @@ def test_emergency_and_alert_render(app):
     data.panel.alerts = [Alert("Winter Storm Warning", "Severe", "", NOW + dt.timedelta(hours=6))]
     data.panel.alert_level = "severe"
     img = render(data, app.cfg)
-    # the clock box turns red and the emergency label is red
-    assert img.getpixel((790, 5)) == COLOURS["red"]
-    reds_on_map = sum(1 for x in range(0, 480, 2) for y in range(0, 480, 2) if img.getpixel((x, y)) == COLOURS["red"])
-    assert reds_on_map > 50
+    # the clock box (top right) switches to the severe colours
+    t = app.cfg.theme
+    assert t.clock_bg_severe != t.clock_bg
+    assert img.getpixel((img.width - 5, 5)) == COLOURS[t.clock_bg_severe]
+    plain = render(app.gather(NOW), app.cfg)
+    assert plain.getpixel((plain.width - 5, 5)) == COLOURS[t.clock_bg]
 
 
 def test_clock_unsynced_shows_dashes(app):
@@ -93,9 +95,9 @@ def test_home_stop_uses_nearby_basemap(app):
 
 
 @pytest.mark.parametrize("profile,orientation,size,palette", [
-    ("e6_7in3", "portrait", (480, 800), E6),
-    ("grey16_10in3", "landscape", (1872, 1404), GREY16),
-    ("grey16_10in3", "portrait", (1404, 1872), GREY16),
+    ("inkplate10_bw", "portrait", (825, 1200), BW),
+    ("inkplate10_grey", "landscape", (1200, 825), GREY8),
+    ("inkplate10_grey", "portrait", (825, 1200), GREY8),
 ])
 def test_profiles_and_orientations(profile, orientation, size, palette):
     from yaft.render.screen import to_native

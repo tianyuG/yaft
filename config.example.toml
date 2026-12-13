@@ -96,9 +96,6 @@ runway_refresh_days = 7
 [config.display]
 
 # Which e-paper panel this is (sets the size, colours and text scale):
-#   "e6_7in3"      - Waveshare PhotoPainter, 7.3" E6 (Spectra 6), 800×480, 6 colours
-#   "grey16_10in3" - Waveshare 10.3" IT8951 e-paper, 1872×1404, 16 greys
-#                    (PNG output only for now)
 #   "inkplate10_bw"   - Inkplate 10, 1200×825, black and white; fast partial
 #                       updates let the clock change every minute
 #   "inkplate10_grey" - Inkplate 10, 1200×825, 8 greys; full refreshes only
@@ -114,7 +111,6 @@ flip = false
 
 # Where the picture goes:
 #   "png"      - write a PNG file (for trying things out on a computer)
-#   "epd7in3e" - the PhotoPainter's 7.3" E6 (Spectra 6) e-paper panel
 #   "http"     - serve frames over the network to a Wi-Fi screen such as the
 #                Inkplate 10 (firmware/inkplate10). Open
 #                http://<this computer>:<http_port>/frame.png to check it.
@@ -137,8 +133,7 @@ png_path = "out/yaft.png"
 
 # The fewest seconds allowed between two full screen redraws. Every
 # aerodrome's `refresh` must be at least this. A full refresh flashes the whole
-# panel (~1.6 s on the Inkplate, ~12 s on the PhotoPainter, where Waveshare
-# recommends at least 180 s between refreshes).
+# panel (~1.6 s on the Inkplate).
 min_refresh = 180
 
 # Roughly how many seconds a redraw takes (drawing + panel refresh). The clock
@@ -148,8 +143,7 @@ min_refresh = 180
 expected_refresh_seconds = 15
 
 # Show "--:--" instead of the time until the system clock has been set over
-# the network (the Pi has no battery-backed clock unless the board's RTC is set
-# up). Only checked on Linux.
+# the network (the Pi has no battery-backed clock). Only checked on Linux.
 require_time_sync = true
 
 
@@ -209,21 +203,6 @@ home_radius = 1000
 
 # How many minutes to stay on the earthquake airspace view.
 override_minutes = 120
-
-
-# -----------------------------------------------------------------------------
-#  [config.buttons]: the PhotoPainter's push buttons (optional)
-#
-#  BCM GPIO numbers of the buttons. Check them against Waveshare's schematic or
-#  demo code for your board. Leave a value at -1 to disable that button.
-# -----------------------------------------------------------------------------
-[config.buttons]
-
-# Go to the next aerodrome.
-next_gpio = -1
-
-# Go to the previous aerodrome.
-previous_gpio = -1
 
 
 # -----------------------------------------------------------------------------
@@ -328,11 +307,9 @@ split_commercial = false
 #  Each panel can only show certain colours:
 #    inkplate10_bw:    "black", "white"
 #    inkplate10_grey:  "black", "dark", "grey", "light", "white" (or grey0 … grey7)
-#    grey16_10in3:     "black", "dark", "grey", "light", "white" (or grey0 … grey15)
-#    e6_7in3:          "black", "white", "red", "yellow", "green", "blue"
 #  A colour that's commented out or missing uses the panel's own default; the
 #  values shown are the black-and-white defaults. Uncomment a line to change
-#  it. On the E6, avoid yellow on white and blue on black: they're hard to read.
+#  it.
 # -----------------------------------------------------------------------------
 [theme]
 

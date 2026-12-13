@@ -3,7 +3,7 @@
 Two layouts, chosen from the panel's shape:
   stack   - a tall panel (beside the map in landscape): sections top to bottom
   columns - a wide, short panel (under the map in portrait): clock | airport + METAR | NOTAM
-Sizes are design pixels for the 7.3" screen, scaled by `Style.k`.
+Sizes are design pixels for an 800×480 screen, scaled by `Style.k`.
 """
 
 from __future__ import annotations

@@ -41,8 +41,8 @@ def test_refresh_must_be_shorter_than_duration():
 
 def test_low_contrast_warns():
     raw = example()
-    raw["config"]["display"].update(profile="e6_7in3", driver="png")
-    raw["theme"]["panel_fg"] = "yellow"
+    raw["config"]["display"].update(profile="inkplate10_grey", driver="png")
+    raw["theme"]["panel_fg"] = "light"
     c = config.parse(raw)
     assert any("panel_fg" in w for w in c.warnings)
 
@@ -83,16 +83,28 @@ def test_theme_colours_checked_against_panel_palette():
     raw["theme"]["alert_bg"] = "red"
     with pytest.raises(ConfigError, match="can't show"):
         config.parse(raw)  # black and white only
-    raw["config"]["display"].update(profile="grey16_10in3", driver="png")
+    raw["config"]["display"].update(profile="inkplate10_grey", driver="png")
     del raw["theme"]
     raw["theme"] = {"map_bg": "grey3"}
     c = config.parse(raw)
     assert c.theme.map_bg == "grey3" and c.theme.clock_bg == "black"  # rest from the panel defaults
 
 
-def test_driver_must_suit_profile():
+def test_default_profile_is_inkplate10_bw():
     raw = example()
-    raw["config"]["display"].update(profile="grey16_10in3", driver="epd7in3e")
-    del raw["theme"]
-    with pytest.raises(ConfigError, match="doesn't work with profile"):
+    del raw["config"]["display"]["profile"]
+    assert config.parse(raw).profile.name == "inkplate10_bw"
+
+
+def test_removed_photopainter_settings():
+    raw = example()
+    raw["config"]["display"]["driver"] = "epd7in3e"
+    with pytest.raises(ConfigError, match="driver"):
         config.parse(raw)
+    raw = example()
+    raw["config"]["display"]["profile"] = "e6_7in3"
+    with pytest.raises(ConfigError, match="profile"):
+        config.parse(raw)
+    raw = example()
+    raw["config"]["buttons"] = {"next_gpio": 5, "previous_gpio": 6}
+    assert any("buttons" in w for w in config.parse(raw).warnings)

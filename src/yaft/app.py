@@ -316,7 +316,7 @@ class App:
                 if was_quiet and not quiet:  # quiet hours just ended: catch up straight away
                     next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 was_quiet = quiet
-                # ---- commands: buttons, Inkplate touch pads, POST /command
+                # ---- commands: Inkplate touch pads, POST /command
                 try:
                     while True:
                         cmd = self.commands.get_nowait()

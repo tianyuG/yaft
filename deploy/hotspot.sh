@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Give the Inkplate its own Wi-Fi network, served by a USB Wi-Fi dongle on the Pi.
+# This is the backup to deploy/hotspot-builtin.sh (no dongle), for when sharing the built-in
+# radio proves flaky. Run ./deploy/hotspot-builtin.sh --remove first.
 #
 # The Pi's built-in Wi-Fi stays on your home network (for flight, weather and NOTAM data);
 # the dongle runs a small access point that only the screen joins. The Pi is 10.42.0.1 on
@@ -29,7 +31,7 @@ while [ $# -gt 0 ]; do
     --password) PASS="$2"; shift ;;
     --channel) CHANNEL="$2"; shift ;;
     --remove) REMOVE=1 ;;
-    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -42,6 +44,10 @@ command -v nmcli >/dev/null || die "NetworkManager (nmcli) not found; this needs
 if [ "$REMOVE" = 1 ]; then
   sudo nmcli connection delete "$NAME" 2>/dev/null && echo "removed $NAME" || echo "no $NAME to remove"
   exit 0
+fi
+
+if nmcli -t -f NAME connection show | grep -qx "yaft-vap"; then
+  die "the built-in hotspot (yaft-vap) is set up; both use $ADDR. Run ./deploy/hotspot-builtin.sh --remove first"
 fi
 
 echo "==> packages"
