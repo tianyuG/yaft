@@ -128,19 +128,44 @@ def test_font_weights_fall_back_and_glyph_font_fills_gaps(tmp_path):
         fonts.configure(FontsConfig())
 
 
+def test_bundled_iosevka_term_is_the_default_mono_font():
+    from yaft.config import FontsConfig
+    from yaft.render import fonts
+
+    fonts.configure(FontsConfig())
+    expect = {"mono": "Regular", "mono_italic": "Italic", "mono_bold": "Bold", "mono_bold_italic": "BoldItalic",
+              "mono_light": "Regular", "mono_extrabold_italic": "BoldItalic"}
+    for role, style in expect.items():
+        assert Path(fonts.font(role, 20).main.path).name == f"IosevkaTerm-{style}.ttf", role
+
+
+# Every non-ASCII character yaft writes itself, plus arrows and shapes a label may use.
+RENDERED = "×¼½¾·…±–—°©€→←↑↓▲▼►◄■□●○█─│"
+
+
+@pytest.mark.parametrize("style", ["Regular", "Italic", "Bold", "BoldItalic"])
+def test_bundled_iosevka_term_covers_rendered_characters(style):
+    from yaft.render import fonts
+
+    f = fonts._load(str(fonts.ASSETS / f"IosevkaTerm-{style}.ttf"), 0, 20)
+    printable = "".join(chr(c) for c in range(0x21, 0x7F))
+    assert [ch for ch in printable + RENDERED if not fonts._has_glyph(f, ch) or (ch.isascii() and not f.getbbox(ch))] == []
+    assert not fonts._has_glyph(f, "≠")  # outside the subset: falls to the glyph font
+
+
 def test_glyph_font_used_for_missing_characters():
     from yaft.config import FontsConfig
     from yaft.render import fonts
 
-    b612 = fonts.ASSETS / "B612Mono-Regular.ttf"
-    menlo = Path("/System/Library/Fonts/Menlo.ttc")
-    if not (b612.exists() and menlo.exists()):
-        pytest.skip("needs B612 Mono in assets/fonts and macOS's Menlo")
+    glyph = next((p for p in (Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+                              Path("/System/Library/Fonts/Menlo.ttc")) if p.exists()), None)
+    if glyph is None:
+        pytest.skip("needs DejaVu Sans or macOS's Menlo")
     try:
-        fonts.configure(FontsConfig(glyph=str(menlo)))
+        fonts.configure(FontsConfig(glyph=str(glyph)))
         f = fonts.font("mono", 20)
-        runs = f.runs("UP ▲ 350")
-        assert [seg for seg, _ in runs] == ["UP ", "▲", " 350"]
+        runs = f.runs("ALT ≠ 350 ▲")  # Iosevka Term (subset) has ▲ but not ≠
+        assert [seg for seg, _ in runs] == ["ALT ", "≠", " 350 ▲"]
         assert runs[1][1] is f.glyph and runs[0][1] is f.main
     finally:
         fonts.configure(FontsConfig())

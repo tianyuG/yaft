@@ -4,8 +4,8 @@ Text comes in two families, sans (panel, clock) and mono (aircraft labels,
 METAR, NOTAM), each in up to four weights (light, regular, bold, extrabold)
 with italics. Fonts set in [theme.fonts] come first; a missing weight falls
 back to the nearest one (light -> regular, extrabold -> bold, italic ->
-upright), then to bundled or common system fonts on Raspberry Pi OS and macOS,
-then to Pillow's built-in font.
+upright), then to the bundled Iosevka Term (mono, with italics) or common
+system fonts on Raspberry Pi OS and macOS, then to Pillow's built-in font.
 
 Any character the chosen font doesn't have is drawn with [theme.fonts] glyph,
 if set. Draw text with `fonts.text()` so that fallback applies.
@@ -20,7 +20,8 @@ from PIL import ImageDraw, ImageFont
 
 ASSETS = Path(__file__).resolve().parents[3] / "assets" / "fonts"
 
-# Used when [theme.fonts] doesn't set a family: (family, bold?) -> [(path, ttc index)]
+# Used when [theme.fonts] doesn't set a family: (family, bold?) -> [(path, ttc index)].
+# Iosevka Term (mono) is bundled in assets/fonts; the others are fetched or system fonts.
 DEFAULTS: dict[tuple[str, bool], list[tuple[str, int]]] = {
     ("sans", False): [
         (str(ASSETS / "Inter-Regular.ttf"), 0),
@@ -33,15 +34,20 @@ DEFAULTS: dict[tuple[str, bool], list[tuple[str, int]]] = {
         ("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 0),
     ],
     ("mono", False): [
-        (str(ASSETS / "B612Mono-Regular.ttf"), 0),
+        (str(ASSETS / "IosevkaTerm-Regular.ttf"), 0),
         ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 0),
         ("/System/Library/Fonts/Menlo.ttc", 0),
     ],
     ("mono", True): [
-        (str(ASSETS / "B612Mono-Bold.ttf"), 0),
+        (str(ASSETS / "IosevkaTerm-Bold.ttf"), 0),
         ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", 0),
         ("/System/Library/Fonts/Menlo.ttc", 1),
     ],
+}
+# Tried before DEFAULTS when an italic is asked for and [theme.fonts] doesn't set one.
+ITALIC_DEFAULTS: dict[tuple[str, bool], list[tuple[str, int]]] = {
+    ("mono", False): [(str(ASSETS / "IosevkaTerm-Italic.ttf"), 0)],
+    ("mono", True): [(str(ASSETS / "IosevkaTerm-BoldItalic.ttf"), 0)],
 }
 
 # The weights to try, in order, for each weight asked for.
@@ -94,7 +100,8 @@ def _main_font(family: str, weight: str, italic: bool, size: int) -> ImageFont.F
         for st in ([f"{w}_italic" if w != "regular" else "italic"] if italic else []) + [w]:
             if st in styles:
                 return _load(*_split(styles[st]), size)
-    for path, index in DEFAULTS[(family, weight in ("bold", "extrabold"))]:
+    key = (family, weight in ("bold", "extrabold"))
+    for path, index in (ITALIC_DEFAULTS.get(key, []) if italic else []) + DEFAULTS[key]:
         if Path(path).exists():
             return _load(path, index, size)
     try:

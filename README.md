@@ -124,8 +124,11 @@ cp config.example.toml config.toml        # then edit it
 .venv/bin/python -m pytest
 ```
 
-Optional: `scripts/fetch_fonts.sh` downloads B612 Mono (Airbus's cockpit display font) and Inter.
-Without them, yaft uses DejaVu (Pi) or Arial/Menlo (Mac).
+The mono font (aircraft labels, METAR, NOTAM) is [Iosevka Term](https://github.com/be5invis/Iosevka),
+bundled in `assets/fonts` as a subset (Latin-1, punctuation, €, arrows, box/block/shape characters)
+under the SIL Open Font License (`assets/fonts/OFL-Iosevka.txt`).
+Optional: `scripts/fetch_fonts.sh` downloads Inter for the sans text.
+Without it, yaft uses DejaVu (Pi) or Arial (Mac).
 
 ## Install on the Pi
 

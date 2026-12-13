@@ -15,8 +15,11 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# fonts are local files (licences vary; scripts/fetch_fonts.sh gets the open ones), not committed
+# fonts are local files (licences vary; scripts/fetch_fonts.sh gets the open ones), not committed,
+# except the bundled Iosevka Term subset (SIL OFL, licence in assets/fonts/OFL-Iosevka.txt)
 assets/fonts/*
+!assets/fonts/IosevkaTerm-*.ttf
+!assets/fonts/OFL-Iosevka.txt
 
 # Inkplate firmware secrets
 firmware/**/secrets.h
