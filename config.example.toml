@@ -378,7 +378,8 @@ compass_ticks = true
 #  Each family has up to four weights (light, regular, bold, extrabold), each
 #  with an italic. A missing one uses the nearest that is set: light -> regular,
 #  extrabold -> bold, italic -> upright. Leave a family out entirely to use the
-#  built-in choice (DejaVu on the Pi, Arial / Menlo on a Mac).
+#  built-in choice (bundled Iosevka Term for mono; otherwise DejaVu on the Pi,
+#  Arial / Menlo on a Mac).
 # -----------------------------------------------------------------------------
 [theme.fonts]
 
@@ -398,13 +399,15 @@ bold_italic = "assets/fonts/PPMori-SemiboldItalic.ttf"
 extrabold = "assets/fonts/PPMori-Black.ttf"
 extrabold_italic = "assets/fonts/PPMori-BlackItalic.ttf"
 
-# Monospace: aircraft labels, METAR and NOTAM text. B612 Mono comes in regular
-# and bold only, so light uses regular and extrabold uses bold.
+# Monospace: aircraft labels, METAR and NOTAM text. Iosevka Term (SIL OFL) is
+# bundled in assets/fonts, subset to Latin-1, punctuation, the euro sign,
+# arrows and box/block/shape characters. It comes in regular and bold, each
+# with an italic, so light uses regular and extrabold uses bold.
 [theme.fonts.mono]
-regular = "assets/fonts/B612Mono-Regular.ttf"
-italic = "assets/fonts/B612Mono-Italic.ttf"
-bold = "assets/fonts/B612Mono-Bold.ttf"
-bold_italic = "assets/fonts/B612Mono-BoldItalic.ttf"
+regular = "assets/fonts/IosevkaTerm-Regular.ttf"
+italic = "assets/fonts/IosevkaTerm-Italic.ttf"
+bold = "assets/fonts/IosevkaTerm-Bold.ttf"
+bold_italic = "assets/fonts/IosevkaTerm-BoldItalic.ttf"
 # light = ""
 # light_italic = ""
 # extrabold = ""

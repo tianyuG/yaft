@@ -20,6 +20,12 @@ def test_example_config_is_valid():
     assert [w for w in c.warnings if "theme.fonts" not in w] == []  # font files are local, not in git
 
 
+def test_example_config_mono_fonts_are_bundled():
+    c = config.parse(example(), base_dir=ROOT)
+    assert [w for w in c.warnings if "theme.fonts.mono" in w] == []
+    assert Path(c.theme.fonts.mono.bold_italic).name == "IosevkaTerm-BoldItalic.ttf"
+
+
 def test_problems_are_all_reported():
     raw = example()
     raw["config"]["facing"] = "UP"
