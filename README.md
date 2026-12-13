@@ -11,7 +11,7 @@ aircraft and weather data, with NOTAMs copied from FAA NOTAM Search.*
 
 - **Left:** a radar map of the airspace: range rings, compass, water, highways and runways,
   and every aircraft in range. Some get a full ATC-style datablock (callsign and type, route,
-  then flight level, ground speed and heading); the rest get a short label.
+  then flight level, ▲/▼/= for climbing, descending or level, ground speed and heading); the rest get a short label.
 - **Right:** the clock (with the zone offset, and the date and weather underneath), any weather alert,
   the airport, its runways, the METAR (raw and decoded) and a page of NOTAMs.
 
@@ -129,7 +129,14 @@ bundled in `assets/fonts` as a subset (Latin-1, punctuation, €, arrows, box/bl
 under the SIL Open Font License (`assets/fonts/OFL-Iosevka.txt`).
 Its zero is baked to the `cv10` 37 variant (CSS `font-feature-settings: "cv10" 37`) so it
 can't be mistaken for an 8, with no need for OpenType support in Pillow; to change it, run
-`scripts/freeze_font_feature.py` on fresh Iosevka Term files.
+`scripts/freeze_font_feature.py` on fresh Iosevka Term files. To remake the subset:
+
+```bash
+pyftsubset IosevkaTerm-Regular.ttf --layout-features='*' --no-hinting --name-IDs='*' \
+  --unicodes="U+0020-007E,U+00A0-00FF,U+2010-2027,U+2030-203A,U+20AC,U+2190-21FF,U+2500-25FF"
+python scripts/freeze_font_feature.py cv10=37 IosevkaTerm-Regular.subset.ttf   # likewise for each style
+```
+
 Optional: `scripts/fetch_fonts.sh` downloads Inter for the sans text.
 Without it, yaft uses DejaVu (Pi) or Arial (Mac).
 
