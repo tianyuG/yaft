@@ -154,6 +154,19 @@ nmcli device status
 If the script says the dongle doesn't support access-point mode, try another dongle or use
 option B.
 
+**Option A2: the Pi's own hotspot, no dongle (experimental).** The Pi's built-in Wi-Fi can
+run a second, virtual access point next to its home connection:
+
+```bash
+cd ~/yaft
+./deploy/hotspot-builtin.sh            # --status to check, --remove to undo
+```
+
+It prints the same three `secrets.h` lines. One radio means one channel, so the screen
+network always uses your home Wi-Fi's channel, follows it when the router moves, and
+doesn't start without home Wi-Fi. If the screen keeps dropping off, remove it and use a
+dongle. (An ad-hoc network won't do: the Inkplate's ESP32 can't join one.)
+
 **Option B: home Wi-Fi.** Use your home network's name and password in `secrets.h`, and
 `http://<the Pi's reserved IP>:8080` as the URL.
 
