@@ -163,6 +163,7 @@ class Theme:
     emergency_bg: str = ""
     emergency_fg: str = ""
     datablock_font_size: int = 14
+    datablock_line_spacing: int = -2
     compass_ticks: bool = True
     fonts: FontsConfig = field(default_factory=FontsConfig)
 

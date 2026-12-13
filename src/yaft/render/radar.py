@@ -41,7 +41,8 @@ class _Block:
         fs = st.s(st.datablock_font_size)
         self.font = fonts.font("mono_bold" if full else "mono", fs)
         self.chip_font = fonts.font("mono_bold", max(8, fs - st.s(2)))
-        self.lh = fonts.line_height(self.font)
+        # line_spacing can be negative, so it is scaled without Style.s's floor of 1
+        self.lh = max(1, fonts.line_height(self.font) + round(st.datablock_line_spacing * st.k))
         self.pad = st.s(2)
         self.emergency = ac.is_emergency
         if self.emergency:

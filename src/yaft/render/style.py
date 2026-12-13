@@ -25,17 +25,19 @@ class Style:
     k: float  # scale for text, strokes and spacing (1.0 = the 800×480 design)
     datablock_font_size: int
     compass_ticks: bool
+    datablock_line_spacing: int = 0
 
     @classmethod
     def build(cls, theme: Theme, pal: Palette, k: float) -> "Style":
-        return cls(pal, Colours(theme, pal), k, theme.datablock_font_size, theme.compass_ticks)
+        return cls(pal, Colours(theme, pal), k, theme.datablock_font_size, theme.compass_ticks,
+                   theme.datablock_line_spacing)
 
     def s(self, v: float) -> int:
         """Scale a design size (pixels at k = 1)."""
         return max(1, round(v * self.k))
 
     def scaled(self, k: float) -> "Style":
-        return Style(self.pal, self.c, k, self.datablock_font_size, self.compass_ticks)
+        return Style(self.pal, self.c, k, self.datablock_font_size, self.compass_ticks, self.datablock_line_spacing)
 
     def flight_category(self, cat: str) -> tuple[tuple[int, int, int], tuple[int, int, int]] | None:
         pair = self.pal.flight_categories.get(cat)
