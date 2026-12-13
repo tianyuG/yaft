@@ -48,39 +48,15 @@ class Palette:
         return image.convert("RGB").quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
 
 
-# --------------------------------------------------------------------------- E6 (Spectra 6)
+# --------------------------------------------------------------------------- 8 greys (Inkplate 3-bit)
 
-E6 = Palette(
-    name="e6",
-    # exact values used by Waveshare's epd7in3e driver
-    colours={
-        "black": (0, 0, 0), "white": (255, 255, 255), "yellow": (255, 255, 0),
-        "red": (255, 0, 0), "blue": (0, 0, 255), "green": (0, 255, 0),
-    },
-    apparent={"black": 0.02, "white": 0.85, "yellow": 0.70, "red": 0.20, "blue": 0.07, "green": 0.25},
-    flight_categories={"VFR": ("green", "black"), "MVFR": ("blue", "white"), "IFR": ("red", "white"),
-                       "LIFR": ("yellow", "black")},
-    default_theme={
-        "clock_bg": "black", "clock_fg": "white",
-        "clock_bg_severe": "red", "clock_fg_severe": "white",
-        "clock_bg_moderate": "yellow", "clock_fg_moderate": "black",
-        "panel_bg": "white", "panel_fg": "black", "heading_fg": "blue",
-        "alert_bg": "red", "alert_fg": "white",
-        "map_bg": "black", "map_water": "blue", "map_roads": "yellow", "map_runways": "white",
-        "map_rings": "green", "target_fg": "white", "target_reduced_fg": "green",
-        "chip_bg": "white", "chip_fg": "black", "emergency_bg": "red", "emergency_fg": "white",
-    },
-)
-
-# --------------------------------------------------------------------------- 16-level greyscale
-
-_grey = {f"grey{i}": (i * 17,) * 3 for i in range(16)}
-GREY16 = Palette(
-    name="grey16",
-    colours={"black": (0, 0, 0), "dark": (68, 68, 68), "grey": (136, 136, 136), "light": (204, 204, 204),
-             "white": (255, 255, 255), **_grey},
-    apparent={"black": 0.0, "dark": 4 / 15 * 0.8, "grey": 8 / 15 * 0.8, "light": 12 / 15 * 0.8, "white": 0.8,
-              **{f"grey{i}": i / 15 * 0.8 for i in range(16)}},
+_grey8 = {f"grey{i}": (round(i * 255 / 7),) * 3 for i in range(8)}
+GREY8 = Palette(
+    name="grey8",
+    colours={"black": _grey8["grey0"], "dark": _grey8["grey2"], "grey": _grey8["grey4"],
+             "light": _grey8["grey6"], "white": _grey8["grey7"], **_grey8},
+    apparent={"black": 0.0, "dark": 2 / 7 * 0.8, "grey": 4 / 7 * 0.8, "light": 6 / 7 * 0.8, "white": 0.8,
+              **{f"grey{i}": i / 7 * 0.8 for i in range(8)}},
     flight_categories={"VFR": ("white", "black"), "MVFR": ("light", "black"), "IFR": ("dark", "white"),
                        "LIFR": ("black", "white")},
     default_theme={
@@ -94,20 +70,6 @@ GREY16 = Palette(
         "chip_bg": "white", "chip_fg": "black", "emergency_bg": "white", "emergency_fg": "black",
     },
     greyscale=True,
-)
-
-# --------------------------------------------------------------------------- 8 greys (Inkplate 3-bit)
-
-_grey8 = {f"grey{i}": (round(i * 255 / 7),) * 3 for i in range(8)}
-GREY8 = Palette(
-    name="grey8",
-    colours={"black": _grey8["grey0"], "dark": _grey8["grey2"], "grey": _grey8["grey4"],
-             "light": _grey8["grey6"], "white": _grey8["grey7"], **_grey8},
-    apparent={"black": 0.0, "dark": 2 / 7 * 0.8, "grey": 4 / 7 * 0.8, "light": 6 / 7 * 0.8, "white": 0.8,
-              **{f"grey{i}": i / 7 * 0.8 for i in range(8)}},
-    flight_categories=GREY16.flight_categories,
-    default_theme=GREY16.default_theme,
-    greyscale=True,
     levels=8,
 )
 
@@ -120,7 +82,7 @@ BW = Palette(
     flight_categories={"VFR": ("white", "black"), "MVFR": ("white", "black"), "IFR": ("black", "white"),
                        "LIFR": ("black", "white")},
     default_theme={
-        **GREY16.default_theme,
+        **GREY8.default_theme,
         "clock_bg_moderate": "white", "map_water": "white", "map_roads": "white", "map_rings": "white",
         "target_reduced_fg": "white",
     },
@@ -128,7 +90,7 @@ BW = Palette(
     levels=2,
 )
 
-PALETTES = {p.name: p for p in (E6, GREY16, GREY8, BW)}
+PALETTES = {p.name: p for p in (GREY8, BW)}
 
 
 # --------------------------------------------------------------------------- panel profiles
@@ -141,7 +103,7 @@ class Profile:
     width: int  # native landscape size, pixels
     height: int
     palette: Palette
-    text_scale: float  # text/line size relative to the 7.3" 800×480 design
+    text_scale: float  # text/line size relative to an 800×480 design
     partial_refresh: bool = False
     drivers: tuple[str, ...] = field(default_factory=tuple)
 
@@ -150,10 +112,6 @@ class Profile:
 
 
 PROFILES = {p.name: p for p in (
-    Profile("e6_7in3", 'PhotoPainter: 7.3" E6 (Spectra 6), 800×480, 6 colours', 800, 480, E6, 1.0,
-            drivers=("png", "epd7in3e")),
-    Profile("grey16_10in3", '10.3" IT8951 e-paper, 1872×1404, 16 greys', 1872, 1404, GREY16, 1.8,
-            partial_refresh=True, drivers=("png",)),
     Profile("inkplate10_bw", 'Inkplate 10, 9.7" 1200×825, black and white with fast partial updates',
             1200, 825, BW, 1.2, partial_refresh=True, drivers=("png", "http")),
     Profile("inkplate10_grey", 'Inkplate 10, 9.7" 1200×825, 8 greys (full refresh only)',

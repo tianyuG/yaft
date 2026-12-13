@@ -9,9 +9,6 @@ def make_display(cfg: Config, driver: str | None = None, png_path: str | None = 
     if driver == "png":
         from .png import PngDisplay
         return PngDisplay(cfg.path(png_path or cfg.config.display.png_path))
-    if driver == "epd7in3e":
-        from .waveshare import Epd7in3eDisplay
-        return Epd7in3eDisplay()
     if driver == "http":
         from .http import HttpDisplay
         d = cfg.config.display

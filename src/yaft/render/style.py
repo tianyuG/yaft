@@ -22,7 +22,7 @@ class Colours:
 class Style:
     pal: Palette
     c: Colours
-    k: float  # scale for text, strokes and spacing (1.0 = the 7.3" design)
+    k: float  # scale for text, strokes and spacing (1.0 = the 800×480 design)
     datablock_font_size: int
     compass_ticks: bool
 

@@ -2,9 +2,7 @@
 
 Yet Another Flight Tracker: an ATC-style radar and airport information board on an
 [Inkplate 10](https://www.crowdsupply.com/soldered/inkplate-10) (9.7" black-and-white
-e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W. It also drives the
-[Waveshare RPi Zero PhotoPainter](https://www.waveshare.com/wiki/RPi_Zero_PhotoPainter)
-(7.3" E6 colour e-paper) directly, but that panel's 12 s full refresh makes it a slow clock.
+e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W.
 
 ![yaft on the Inkplate 10: radar map of Roanoke (KROA) on the left; clock, weather, runways, METAR and NOTAMs on the right](docs/screenshot-kroa.png)
 
@@ -23,9 +21,7 @@ aircraft and weather data, with NOTAMs copied from FAA NOTAM Search.*
 
 | profile | panel | colours |
 |---|---|---|
-| `e6_7in3` | PhotoPainter 7.3" E6, 800×480 | black, white, red, yellow, green, blue |
-| `grey16_10in3` | Waveshare 10.3" IT8951, 1872×1404 (PNG output only so far) | 16 greys |
-| `inkplate10_bw` | Inkplate 10, 9.7" 1200×825, over Wi-Fi; clock updates every minute | black and white |
+| `inkplate10_bw` (default) | Inkplate 10, 9.7" 1200×825, over Wi-Fi; clock updates every minute | black and white |
 | `inkplate10_grey` | Inkplate 10, over Wi-Fi; full refreshes only | 8 greys |
 
 Landscape puts the map on the left and the panel on the right. Portrait puts the map on top
@@ -34,7 +30,7 @@ colours not set in `[theme]` come from the panel's defaults. To try a profile wi
 editing the config:
 
 ```bash
-.venv/bin/python -m yaft render --fixtures --profile grey16_10in3 --orientation portrait -o out/grey.png
+.venv/bin/python -m yaft render --fixtures --profile inkplate10_grey --orientation portrait -o out/grey.png
 ```
 
 ## Inkplate 10 (Wi-Fi screen)
@@ -80,9 +76,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 - **Redraw cadence.** A full redraw, which moves labels, zoom and NOTAMs on, happens every
   `refresh` seconds (never less than `min_refresh`). Each redraw is timed to *finish* on the
   minute, and the clock shows the time at which it finishes. On the Inkplate, quick partial
-  updates keep the clock, aircraft and weather current in between. The PhotoPainter has no
-  partial refresh: every update is a ~12 s full-screen flash, and Waveshare recommends at
-  least 3 minutes between them.
+  updates keep the clock, aircraft and weather current in between.
 - **Zoom and rotation.** Each aerodrome has a radius range and a cap on full labels. The map
   starts at the smallest radius (doubling from `min_radius`) holding `min_aircraft`. Every
   aircraft inside it is drawn, and up to `max_aircraft` get a full datablock, with priority
@@ -90,7 +84,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
   step; after `max_radius` it starts over.
 - **Emergencies.** Between redraws, aircraft are checked every `poll_interval` seconds.
   A 7500/7600/7700 squawk triggers an early redraw (still respecting `min_refresh`), and the
-  aircraft is always given a red full datablock with an `EM` chip.
+  aircraft is always given a full datablock with an `EM` chip.
 - **Earthquake override** (optional). When a strong recent quake is near an airport, the map
   switches to that airport for `override_minutes` and the alert box shows the magnitude,
   distance and USGS intensity.
@@ -140,10 +134,6 @@ git clone <this repo> ~/yaft && cd ~/yaft
 ./deploy/hotspot.sh                       # optional: the Inkplate's own network on a USB dongle
 ```
 
-For a PhotoPainter instead, use `./deploy/install.sh --photopainter --volatile-journal`
-(add `--rtc` to enable its real-time clock). That installs Waveshare's driver and sets the
-E6 profile in `config.toml`.
-
 Then edit `config.toml` (and `secrets.toml` for NOTAMs). Run `prefetch` on your computer and
 copy `cache/` across, because Overpass downloads are slow from a Pi Zero. Start the service:
 
@@ -162,7 +152,7 @@ src/yaft/
   app.py             gathers each frame; poll + redraw loops
   providers/         one module per data source (all behind small interfaces)
   render/            map, datablocks, panel, icons, palette quantization
-  display/           http (Inkplate), png (simulator) and epd7in3e (PhotoPainter)
+  display/           http (Inkplate) and png (simulator)
 deploy/              install.sh, hotspot.sh, systemd unit
 firmware/inkplate10/ Arduino sketch: fetch frames from yaft over Wi-Fi and show them
 tests/fixtures/      recorded responses for offline renders and tests
@@ -175,6 +165,4 @@ tests/fixtures/      recorded responses for offline renders and tests
 - **Remote control:** `POST /command` (`next`, `previous`, `refresh`) and the Inkplate touch pads work with the `http` driver.
   Still to do: jumping to a specific aerodrome, and USB.
 - **FAA NAS Status:** airport delays and airline events.
-- **10.3" IT8951 driver:** with partial refresh, so the clock can update every minute
-  without a full-screen flash.
 - **Countries besides the US:** weather, alert and geocoding providers.

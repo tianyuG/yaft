@@ -8,7 +8,6 @@ After=network-online.target time-sync.target
 Type=simple
 User=@USER@
 Group=@USER@
-SupplementaryGroups=spi gpio i2c
 WorkingDirectory=@DIR@
 ExecStart=@DIR@/.venv/bin/python -m yaft run --config @DIR@/config.toml
 Restart=on-failure

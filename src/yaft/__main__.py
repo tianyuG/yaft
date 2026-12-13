@@ -81,7 +81,6 @@ def cmd_prefetch(args) -> int:
 
 
 def cmd_run(args) -> int:
-    from .buttons import attach_buttons
     from .display import make_display
 
     cfg = _load(args)
@@ -89,7 +88,6 @@ def cmd_run(args) -> int:
         logging.warning(w)
     app = _live_app(cfg)
     display = make_display(cfg, args.display, commands=app.commands)
-    _buttons = attach_buttons(cfg.config.buttons, app.commands)  # noqa: F841 - keep references alive
     try:
         app.run(display)
     except KeyboardInterrupt:
@@ -121,7 +119,7 @@ def main(argv=None) -> int:
 
     sp = sub.add_parser("run", help="run continuously, redrawing the display")
     common(sp)
-    sp.add_argument("--display", choices=["png", "epd7in3e", "http"], help="override [config.display] driver")
+    sp.add_argument("--display", choices=["png", "http"], help="override [config.display] driver")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("render", help="render frame(s) to PNG and exit")
@@ -130,7 +128,7 @@ def main(argv=None) -> int:
     sp.add_argument("-n", "--frames", type=int, default=1, help="render N successive frames (shows the rotation)")
     sp.add_argument("--stop", help="aerodrome identifier (or HOME) to start on")
     sp.add_argument("--fixtures", action="store_true", help="use recorded data in tests/fixtures (no network)")
-    sp.add_argument("--profile", help="override [config.display] profile, e.g. grey16_10in3")
+    sp.add_argument("--profile", help="override [config.display] profile, e.g. inkplate10_grey")
     sp.add_argument("--orientation", choices=["landscape", "portrait"], help="override [config.display] orientation")
     sp.set_defaults(func=cmd_render)
 

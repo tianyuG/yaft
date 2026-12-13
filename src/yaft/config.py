@@ -23,7 +23,7 @@ class ConfigError(Exception):
 
 @dataclass
 class DisplayConfig:
-    profile: str = "e6_7in3"
+    profile: str = "inkplate10_bw"
     orientation: str = "landscape"
     flip: bool = False
     driver: str = "png"
@@ -52,12 +52,6 @@ class EarthquakeConfig:
     airport_radius: float = 150
     home_radius: float = 1000
     override_minutes: int = 120
-
-
-@dataclass
-class ButtonsConfig:
-    next_gpio: int = -1
-    previous_gpio: int = -1
 
 
 @dataclass
@@ -90,7 +84,6 @@ class GeneralConfig:
     display: DisplayConfig = field(default_factory=DisplayConfig)
     aircraft: AircraftConfig = field(default_factory=AircraftConfig)
     earthquake: EarthquakeConfig = field(default_factory=EarthquakeConfig)
-    buttons: ButtonsConfig = field(default_factory=ButtonsConfig)
     quiet_hours: QuietHoursConfig = field(default_factory=QuietHoursConfig)
 
 
@@ -225,7 +218,7 @@ def _build(cls, data: Any, where: str, problems: list[str]):
             continue
         f = known[key]
         default = getattr(cls(), key)
-        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, ButtonsConfig, QuietHoursConfig,
+        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, QuietHoursConfig,
                                 StopSettings, FontsConfig, FontFamily)):
             kwargs[key] = _build(type(default), value, f"{where}.{key}", problems)
             continue
@@ -309,7 +302,12 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         if key not in ("config", "aerodromes", "theme"):
             problems.append(f"unknown section [{key}]")
 
-    general = _build(GeneralConfig, raw.get("config"), "config", problems)
+    general_raw = raw.get("config")
+    if isinstance(general_raw, dict) and "buttons" in general_raw:
+        # The PhotoPainter's GPIO buttons are gone; don't refuse an older config over it.
+        general_raw = {k: v for k, v in general_raw.items() if k != "buttons"}
+        warnings.append("[config.buttons] is no longer used (it was for the PhotoPainter); you can delete it")
+    general = _build(GeneralConfig, general_raw, "config", problems)
 
     aero_raw = dict(raw.get("aerodromes") or {})
     watch_raw = aero_raw.pop("watch", [])
@@ -350,12 +348,12 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     d = g.display
     _choice(problems, "config.display", "profile", d.profile, list(PROFILES))
     _choice(problems, "config.display", "orientation", d.orientation, ["landscape", "portrait"])
-    _choice(problems, "config.display", "driver", d.driver, ["png", "epd7in3e", "http"])
+    _choice(problems, "config.display", "driver", d.driver, ["png", "http"])
     if not 1 <= d.http_port <= 65535:
         problems.append("[config.display] `http_port` must be between 1 and 65535")
     if d.partial_interval < 10:
         problems.append("[config.display] `partial_interval` must be at least 10 seconds")
-    profile = PROFILES.get(d.profile, PROFILES["e6_7in3"])
+    profile = PROFILES.get(d.profile, PROFILES["inkplate10_bw"])
     if d.profile in PROFILES and d.driver not in profile.drivers:
         problems.append(f"[config.display] driver {d.driver!r} doesn't work with profile {d.profile!r} "
                         f"(use one of: {', '.join(map(repr, profile.drivers))})")
@@ -408,7 +406,7 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
             simple = [c for c in pal.colours if not c[-1].isdigit()]
             problems.append(f"[theme] `{name}` is {value!r}, which the {profile.name} panel can't show; "
                             f"use one of {', '.join(map(repr, simple))}"
-                            + (" (or grey0-grey15)" if pal.greyscale else "")
+                            + (f" (or grey0-grey{pal.levels - 1})" if pal.levels > 2 else "")
                             + ", or delete the line to use the panel's default")
     if theme.datablock_font_size < 8:
         problems.append("[theme] `datablock_font_size` must be at least 8")
