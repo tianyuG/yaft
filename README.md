@@ -127,6 +127,9 @@ cp config.example.toml config.toml        # then edit it
 The mono font (aircraft labels, METAR, NOTAM) is [Iosevka Term](https://github.com/be5invis/Iosevka),
 bundled in `assets/fonts` as a subset (Latin-1, punctuation, €, arrows, box/block/shape characters)
 under the SIL Open Font License (`assets/fonts/OFL-Iosevka.txt`).
+Its zero is baked to the `cv10` 37 variant (CSS `font-feature-settings: "cv10" 37`) so it
+can't be mistaken for an 8, with no need for OpenType support in Pillow; to change it, run
+`scripts/freeze_font_feature.py` on fresh Iosevka Term files.
 Optional: `scripts/fetch_fonts.sh` downloads Inter for the sans text.
 Without it, yaft uses DejaVu (Pi) or Arial (Mac).
 

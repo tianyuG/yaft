@@ -162,7 +162,7 @@ class Theme:
     chip_fg: str = ""
     emergency_bg: str = ""
     emergency_fg: str = ""
-    datablock_font_size: int = 12
+    datablock_font_size: int = 14
     compass_ticks: bool = True
     fonts: FontsConfig = field(default_factory=FontsConfig)
 
