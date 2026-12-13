@@ -6,17 +6,19 @@ Wi-Fi and shows them. Allow an hour or so; most of it is waiting for installs.
 
 ```
  home Wi-Fi ── Pi Zero W (built-in Wi-Fi)     runs yaft, serves http://<pi>:8080
-                  └─ USB Wi-Fi dongle ─ "yaft-screen" network ─ Inkplate 10
+                  └─ same radio ─ "yaft-screen" network ─ Inkplate 10
 ```
 
-The dongle is optional. Without it, the Inkplate joins your home Wi-Fi instead (step 5).
+By default the Pi's built-in Wi-Fi runs the screen's own network next to its home
+connection, so no extra hardware is needed. If that proves flaky, a USB Wi-Fi dongle can run
+the screen network instead, or the Inkplate can join your home Wi-Fi (step 5).
 
 ## What you need
 
 - Raspberry Pi Zero W, a microSD card (8 GB or more) and a micro-USB power supply
 - Inkplate 10 and a USB-C cable (for flashing it, and for power afterwards)
-- For the screen's own network: a USB Wi-Fi dongle that supports access-point mode
-  (e.g. RT5370, MT7610U or MT7612U) and a micro-USB OTG adapter
+- Only if the built-in hotspot doesn't work out (step 5): a USB Wi-Fi dongle that supports
+  access-point mode (e.g. RT5370, MT7610U or MT7612U) and a micro-USB OTG adapter
 - Optional: a mini-HDMI to HDMI adapter, to watch the Pi boot if it doesn't show up on the
   network
 - Your Mac, with this repository and Python 3.11 or newer
@@ -37,8 +39,7 @@ The dongle is optional. Without it, the Inkplate joins your home Wi-Fi instead (
    - **Wireless LAN:** your home network. The Zero W only does 2.4 GHz.
    - **Locale:** your time zone. yaft's clock and `Z-4` offset come from it.
    - **Services:** enable SSH, ideally with your Mac's public key.
-4. Write the card, put it in the Pi and power it on. Leave the dongle unplugged for now.
-   The first boot takes a few minutes.
+4. Write the card, put it in the Pi and power it on. The first boot takes a few minutes.
 5. From the Mac:
 
    ```bash
@@ -135,8 +136,41 @@ service starts at every boot.
 
 ## 5. Give the Inkplate a network
 
-**Option A: the Pi's own hotspot (USB dongle).** Plug the dongle into the Pi's USB data port
-(the one marked USB, not PWR) through the OTG adapter, then on the Pi:
+**Default: the Pi's own hotspot on its built-in Wi-Fi.** The Pi's built-in Wi-Fi can run a
+second, virtual access point next to its home connection. On the Pi:
+
+```bash
+cd ~/yaft
+./deploy/hotspot-builtin.sh
+```
+
+It checks the Wi-Fi chip can do this, creates a `yaft-screen` network where the Pi is
+`10.42.0.1`, and prints three lines for the Inkplate's `secrets.h`. Save them. It comes back
+by itself at every boot, once home Wi-Fi connects. Check it with:
+
+```bash
+./deploy/hotspot-builtin.sh --status
+```
+
+One radio means one channel, so the screen network always uses your home Wi-Fi's channel
+and follows it when the router moves (the screen drops off for a few seconds and rejoins).
+It doesn't start without home Wi-Fi, and home Wi-Fi must be on 2.4 GHz. (An ad-hoc network
+won't do: the Inkplate's ESP32 can't join one.)
+
+If the Pi loses home Wi-Fi after this and you can't reach it, put the SD card in your Mac
+and create an empty file named `yaft-no-vap` on the boot partition. The screen network then
+stays off until you delete that file or run `./deploy/hotspot-builtin.sh --remove`.
+
+**Backup: a hotspot on a USB dongle.** If the screen keeps dropping off, or the script says
+the chip can't run an access point, give the screen network its own radio. Remove the
+built-in hotspot first (both use `10.42.0.1`):
+
+```bash
+./deploy/hotspot-builtin.sh --remove
+```
+
+Plug the dongle into the Pi's USB data port (the one marked USB, not PWR) through the OTG
+adapter, then on the Pi:
 
 ```bash
 cd ~/yaft
@@ -145,29 +179,18 @@ cd ~/yaft
 
 It checks the dongle can run an access point, keeps your home Wi-Fi on the built-in radio,
 creates a `yaft-screen` network on a channel away from your home Wi-Fi and prints three
-lines for the Inkplate's `secrets.h`. Save them. Check that the dongle shows as connected:
+lines for the Inkplate's `secrets.h`. To keep the Inkplate as it is, give it the password
+the built-in hotspot used: `./deploy/hotspot.sh --password <that password>`. Check that the
+dongle shows as connected:
 
 ```bash
 nmcli device status
 ```
 
 If the script says the dongle doesn't support access-point mode, try another dongle or use
-option B.
+home Wi-Fi.
 
-**Option A2: the Pi's own hotspot, no dongle (experimental).** The Pi's built-in Wi-Fi can
-run a second, virtual access point next to its home connection:
-
-```bash
-cd ~/yaft
-./deploy/hotspot-builtin.sh            # --status to check, --remove to undo
-```
-
-It prints the same three `secrets.h` lines. One radio means one channel, so the screen
-network always uses your home Wi-Fi's channel, follows it when the router moves, and
-doesn't start without home Wi-Fi. If the screen keeps dropping off, remove it and use a
-dongle. (An ad-hoc network won't do: the Inkplate's ESP32 can't join one.)
-
-**Option B: home Wi-Fi.** Use your home network's name and password in `secrets.h`, and
+**Or: home Wi-Fi.** Use your home network's name and password in `secrets.h`, and
 `http://<the Pi's reserved IP>:8080` as the URL.
 
 ## 6. Set up the Inkplate
@@ -234,7 +257,7 @@ curl -X POST --data next http://yaft.local:8080/command
 
 | What you see | What to check |
 |---|---|
-| Inkplate: "No Wi-Fi" | `WIFI_SSID` / `WIFI_PASS` in `secrets.h`. For the hotspot, run `nmcli device status` on the Pi. The ESP32 only does 2.4 GHz. |
+| Inkplate: "No Wi-Fi" | `WIFI_SSID` / `WIFI_PASS` in `secrets.h`. For the hotspot, run `./deploy/hotspot-builtin.sh --status` (or `nmcli device status` with a dongle) on the Pi. The ESP32 only does 2.4 GHz. |
 | Inkplate stays on "connecting" or never shows a frame | `YAFT_URL` in `secrets.h`; whether `/frame.png` opens from the Mac; whether the service is running (`systemctl status yaft`) |
 | Inkplate: "Wrong frame size" | `[config.display] profile` must be `inkplate10_bw` or `inkplate10_grey` |
 | Clock shows `--:--` | The Pi hasn't set its clock over the network yet. Check `timedatectl`. |

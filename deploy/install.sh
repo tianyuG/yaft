@@ -4,7 +4,8 @@
 #   ./deploy/install.sh                     # install + enable the service (serves frames to an Inkplate 10)
 #   ./deploy/install.sh --volatile-journal  # also keep system logs in RAM (fewer SD-card writes)
 #
-# For the Inkplate's own Wi-Fi network on a USB dongle, run deploy/hotspot.sh afterwards.
+# For the Inkplate's own Wi-Fi network, run deploy/hotspot-builtin.sh afterwards
+# (or deploy/hotspot.sh with a USB dongle).
 #
 # Run from the repository folder as your normal user (it uses sudo where needed).
 set -euo pipefail

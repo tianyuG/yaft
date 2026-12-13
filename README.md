@@ -49,17 +49,21 @@ also clear ghosting, follow each aerodrome's `refresh`.
 3. Copy `firmware/inkplate10/secrets.example.h` to `secrets.h`, fill in your Wi-Fi details
    and yaft's URL, then flash `firmware/inkplate10/inkplate10.ino`.
 
-The screen can join your home Wi-Fi (give the Pi a reserved IP in your router), or its own
-network run by the Pi. For the latter, plug a USB Wi-Fi dongle that supports access-point
-mode (e.g. RT5370) into the Pi through a micro-USB OTG adapter, then run:
+By default the screen joins its own `yaft-screen` network, run by the Pi's built-in Wi-Fi
+as a virtual access point next to its home connection (the Pi is `10.42.0.1` there):
 
 ```bash
-./deploy/hotspot.sh
+./deploy/hotspot-builtin.sh            # --status to check, --remove to undo
 ```
 
-The Pi's built-in Wi-Fi stays on your home network and the dongle serves a `yaft-screen`
-network, where the Pi is `10.42.0.1`. The script prints the lines for `secrets.h`, picks a
-channel away from your home Wi-Fi and is safe to re-run; `--remove` undoes it.
+It prints the lines for `secrets.h` and comes back at every boot. Sharing one radio, the
+screen network always uses your home Wi-Fi's channel, and doesn't start without home Wi-Fi.
+
+If that proves flaky, run `./deploy/hotspot-builtin.sh --remove`, plug a USB Wi-Fi dongle
+that supports access-point mode (e.g. RT5370) into the Pi through a micro-USB OTG adapter,
+and run `./deploy/hotspot.sh`: the dongle then serves the same network on a channel away
+from your home Wi-Fi. Or let the screen join your home Wi-Fi (give the Pi a reserved IP in
+your router).
 
 The Inkplate's three touch pads send *previous*, *redraw now* and *next*. The same server
 takes these commands from anything else on your network:
@@ -131,8 +135,8 @@ In short:
 ```bash
 git clone <this repo> ~/yaft && cd ~/yaft
 ./deploy/install.sh --volatile-journal
-./deploy/hotspot.sh                       # optional: the Inkplate's own network on a USB dongle
-./deploy/hotspot-builtin.sh               # or: the same without a dongle (experimental)
+./deploy/hotspot-builtin.sh               # the Inkplate's own network, on the built-in Wi-Fi
+# ./deploy/hotspot.sh                     # backup: the same network on a USB dongle
 ```
 
 Then edit `config.toml` (and `secrets.toml` for NOTAMs). Run `prefetch` on your computer and
