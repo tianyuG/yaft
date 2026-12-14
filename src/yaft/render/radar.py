@@ -37,7 +37,7 @@ VERTICAL_RATE_FPM = 300  # slower than this counts as level flight
 
 
 def _trend(ac: Aircraft) -> str:
-    """One character after the flight level: climbing, descending, level, or blank
+    """One character right after the flight level: climbing, descending, level, or blank
     when on the ground or the vertical rate is unknown."""
     vr = ac.vertical_rate_fpm
     if vr is None or ac.on_ground:
@@ -75,7 +75,7 @@ class _Block:
                 self.lines.append(ac.route)
             gs = f"{round(ac.ground_speed_kt):03d}" if ac.ground_speed_kt is not None else "---"
             hdg = f"{round(ac.track_deg) % 360:03d}" if ac.track_deg is not None else "---"
-            self.lines.append(f"{ac.flight_level} {_trend(ac)}{gs} {hdg}")
+            self.lines.append(f"{ac.flight_level}{_trend(ac)} {gs} {hdg}")
         self.gap = st.s(4)
         widths = [self.font.getlength(self.lines[0])
                   + sum(self.chip_font.getlength(ch) + 2 * self.gap for ch in self.chips)]
