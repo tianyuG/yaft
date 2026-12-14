@@ -4,10 +4,11 @@ Yet Another Flight Tracker: an ATC-style radar and airport information board on 
 [Inkplate 10](https://www.crowdsupply.com/soldered/inkplate-10) (9.7" black-and-white
 e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W.
 
-![yaft on the Inkplate 10: radar map of Roanoke (KROA) on the left; clock, weather, runways, METAR and NOTAMs on the right](docs/screenshot-kroa.png)
+![Simulated yaft frame for the Inkplate 10: radar map of Roanoke (KROA) on the left; clock, weather, runways, METAR and NOTAMs on the right](docs/screenshot-kroa.png)
 
-*Roanoke (ROA/KROA) as the Inkplate 10 shows it, rendered by yaft from recorded
-aircraft and weather data, with NOTAMs copied from FAA NOTAM Search.*
+*Simulated frame, not a live capture: Roanoke (ROA/KROA) as yaft lays it out for the
+Inkplate 10, rendered on a computer from the test fixtures (aircraft and weather recorded
+from adsb.lol and the NWS on 7 Dec 2026, and made-up sample NOTAMs).*
 
 - **Left:** a radar map of the airspace: range rings, compass, water, highways and runways,
   and every aircraft in range. Some get a full ATC-style datablock (callsign and type, route,
