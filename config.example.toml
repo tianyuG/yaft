@@ -290,6 +290,23 @@ max_aircraft = 6
 # aircraft that haven't had a label yet, of either kind.
 split_commercial = false
 
+# ATC audio sources for this aerodrome (optional). yaft doesn't play audio:
+# it reports these to ymas, the handheld controller, which lists them as
+# channels and plays the one you pick. Add one [[aerodromes.watch.atc]] block
+# per channel, under the [[aerodromes.watch]] block it belongs to.
+#   title: the channel name ymas shows, e.g. "KROA Tower".
+#   url:   an http(s) stream or playlist (.pls / .m3u) URL, e.g. your own
+#          RTLSDR-Airband Icecast server. Check that the feed's terms allow
+#          this kind of use: LiveATC, for one, asks not to be linked to
+#          directly without asking them first.
+# [[aerodromes.watch.atc]]
+# title = "KROA Tower"
+# url = "http://raspberrypi.local:8000/kroa_twr"
+#
+# [[aerodromes.watch.atc]]
+# title = "KROA App/Dep #2"
+# url = "http://raspberrypi.local:8000/kroa_app2"
+
 # [[aerodromes.watch]]
 # identifier = "KIAD"
 # duration = 1800

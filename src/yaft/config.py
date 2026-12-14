@@ -101,8 +101,18 @@ class StopSettings:
 
 
 @dataclass
+class AtcSource:
+    """One ATC audio stream for an aerodrome. yaft only stores and reports these;
+    ymas plays them (see docs/control-api.md, section 8)."""
+
+    title: str = ""  # e.g. "KROA Tower"
+    url: str = ""  # an http(s) stream or playlist (.pls / .m3u) URL
+
+
+@dataclass
 class AerodromeConfig(StopSettings):
     identifier: str = ""
+    atc: list[AtcSource] = field(default_factory=list)
 
 
 @dataclass
@@ -318,8 +328,18 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         problems.append("[[aerodromes.watch]] should be written as one or more [[aerodromes.watch]] blocks")
         watch_raw = []
     for i, w in enumerate(watch_raw):
-        a = _build(AerodromeConfig, w, f"aerodromes.watch #{i + 1}", problems)
+        where = f"aerodromes.watch #{i + 1}"
+        atc_raw = []
+        if isinstance(w, dict) and "atc" in w:
+            w = dict(w)
+            atc_raw = w.pop("atc")
+        a = _build(AerodromeConfig, w, where, problems)
         a.identifier = a.identifier.strip().upper()
+        if not isinstance(atc_raw, list):
+            problems.append(f"[{where}] write ATC audio sources as [[aerodromes.watch.atc]] blocks")
+            atc_raw = []
+        for j, src in enumerate(atc_raw):
+            a.atc.append(_build(AtcSource, src, f"{where} atc #{j + 1}", problems))
         aerodromes.watch.append(a)
 
     theme = _build(Theme, raw.get("theme"), "theme", problems)
@@ -395,6 +415,19 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
             warnings.append(f"[{where}] `{w.identifier}` is listed more than once")
         seen.add(w.identifier)
         _check_stop(w, where, d.min_refresh, problems)
+        titles = set()
+        for j, src in enumerate(w.atc):
+            src.title, src.url = src.title.strip(), src.url.strip()
+            at = f"{where} atc #{j + 1}"
+            if not src.title:
+                problems.append(f"[{at}] `title` is missing")
+            elif src.title.casefold() in titles:
+                warnings.append(f"[{at}] title {src.title!r} is used more than once for this aerodrome")
+            titles.add(src.title.casefold())
+            if not src.url:
+                problems.append(f"[{at}] `url` is missing")
+            elif not src.url.lower().startswith(("http://", "https://")):
+                problems.append(f"[{at}] `url` should start with http:// or https://, not {src.url!r}")
     if aerodromes.show_home_airspace:
         _check_stop(aerodromes.home, "aerodromes.home", d.min_refresh, problems)
 
