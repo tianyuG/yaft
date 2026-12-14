@@ -62,7 +62,7 @@ class App:
         if self.airports.runways_csv is None:
             log.warning("no runway data in %s/ourairports; the RUNWAYS section is hidden until "
                         "`python -m yaft prefetch` downloads it", self.cache_dir)
-        self.aircraft = AircraftSource(http, g.aircraft.url)
+        self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key)
         self.routes = Routes(http) if g.aircraft.routes else None
         self.weather = NWS(http, *self.home)
         self.metar = MetarSource(http)
@@ -132,7 +132,10 @@ class App:
 
     def _fetch_aircraft(self, stop: Stop) -> tuple[list[Aircraft], bool]:
         try:
-            return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm)
+            # Polls, partial updates and redraws share one fetch per poll interval, so
+            # the request count is set by `poll_interval` alone (adsb.lol meters it).
+            ttl = max(5, self.cfg.config.aircraft.poll_interval - 2)
+            return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm, ttl=ttl)
         except Exception as e:  # noqa: BLE001
             log.warning("aircraft: %s", e)
             return [], True
@@ -330,7 +333,8 @@ class App:
                     next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if now >= next_poll:
                     next_poll = now + g.aircraft.poll_interval
-                    if self.check_emergencies() and g.aircraft.redraw_on_emergency and wake:
+                    # In quiet hours the poll only matters for waking on an emergency.
+                    if wake and self.check_emergencies() and g.aircraft.redraw_on_emergency and wake:
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if self.usgs and now >= next_quake:
                     next_quake = now + 120

@@ -98,14 +98,16 @@ def parse_readsb(data: dict) -> list[Aircraft]:
 
 
 class AircraftSource:
-    def __init__(self, http: Http, url_template: str):
+    def __init__(self, http: Http, url_template: str, api_key: str = ""):
         self.http = http
         self.url = url_template
+        # adsb.lol takes its key in `x-api-key`; other readsb feeds ignore the header.
+        self.headers = {"x-api-key": api_key} if api_key else None
 
     def fetch(self, lat: float, lon: float, radius_nm: float, ttl: float = 10) -> tuple[list[Aircraft], bool]:
         """Aircraft within radius_nm of (lat, lon), nearest first. Returns (aircraft, stale)."""
         url = self.url.format(lat=f"{lat:.4f}", lon=f"{lon:.4f}", radius=int(min(250, radius_nm + 1)))
-        res = self.http.get(url, ttl=ttl, fixture="aircraft")
+        res = self.http.get(url, ttl=ttl, headers=self.headers, fixture="aircraft")
         planes = parse_readsb(res.data)
         for a in planes:
             a.distance_nm = geo.distance_nm(lat, lon, a.lat, a.lon)

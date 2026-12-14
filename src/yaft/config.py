@@ -184,6 +184,7 @@ class Secrets:
     faa_client_id: str = ""
     faa_client_secret: str = ""
     faa_url: str = "https://external-api.faa.gov/notamapi/v1/notams"
+    aircraft_api_key: str = ""  # sent as `x-api-key` to [config.aircraft] `url` (adsb.lol)
 
     @property
     def has_faa(self) -> bool:
@@ -467,6 +468,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         faa_client_id=os.environ.get("YAFT_FAA_CLIENT_ID", s.get("client_id", "")),
         faa_client_secret=os.environ.get("YAFT_FAA_CLIENT_SECRET", s.get("client_secret", "")),
         faa_url=s.get("url", Secrets.faa_url),
+        aircraft_api_key=os.environ.get("YAFT_AIRCRAFT_API_KEY",
+                                        ((raw_secrets or {}).get("aircraft") or {}).get("api_key", "")).strip(),
     )
 
     if problems:
