@@ -4,12 +4,11 @@ import time
 from email.utils import formatdate
 
 import pytest
+from test_config_scheduler import example
 
 from yaft import config
 from yaft.providers.aircraft import AircraftSource
 from yaft.providers.http import FetchError, Http, retry_after_seconds
-
-from test_config_scheduler import example
 
 
 class FakeResponse:
