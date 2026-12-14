@@ -59,8 +59,7 @@ class QuietHoursConfig:
     enabled: bool = False
     start: str = "23:00"
     end: str = "07:00"
-    refresh: int = 3600
-    wake_for_emergencies: bool = True
+    wake_minutes: int = 15  # how long a touch pad (or ymas) wakes the screen for
 
 
 @dataclass
@@ -320,6 +319,15 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         # The PhotoPainter's GPIO buttons are gone; don't refuse an older config over it.
         general_raw = {k: v for k, v in general_raw.items() if k != "buttons"}
         warnings.append("[config.buttons] is no longer used (it was for the PhotoPainter); you can delete it")
+    if isinstance(general_raw, dict) and isinstance(general_raw.get("quiet_hours"), dict):
+        qh_raw = general_raw["quiet_hours"]
+        old = [k for k in ("refresh", "wake_for_emergencies") if k in qh_raw]
+        if old:
+            # Quiet hours now stop everything until a pad is pressed; these no longer apply.
+            general_raw = {**general_raw, "quiet_hours": {k: v for k, v in qh_raw.items() if k not in old}}
+            warnings.append(f"[config.quiet_hours] {', '.join(f'`{k}`' for k in old)} no longer used: quiet hours "
+                            "now draw one \"press a key to wake up\" screen and stop; you can delete "
+                            + ("it" if len(old) == 1 else "them"))
     general = _build(GeneralConfig, general_raw, "config", problems)
 
     aero_raw = dict(raw.get("aerodromes") or {})
@@ -396,9 +404,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
             problems.append(f"[config.quiet_hours] `{key}` should be a 24-hour time like \"23:00\", not {getattr(qh, key)!r}")
     if qh.start == qh.end:
         problems.append("[config.quiet_hours] `start` and `end` are the same time")
-    if qh.refresh < d.min_refresh:
-        problems.append(f"[config.quiet_hours] `refresh` ({qh.refresh}) must be at least [config.display] "
-                        f"`min_refresh` ({d.min_refresh})")
+    if not 1 <= qh.wake_minutes <= 720:
+        problems.append("[config.quiet_hours] `wake_minutes` must be between 1 and 720")
 
     q = g.earthquake
     if q.override_minutes <= 0:

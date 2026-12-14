@@ -114,7 +114,7 @@ What is on screen and what will happen next. ymas polls this, or long-polls it.
   "rotation": { "index": 0, "count": 3, "keys": ["KROA", "KLYH", "HOME"] },
   "frame": { "id": 412, "drawn_at": "2026-12-13T22:49:40Z", "next_full_at": "2026-12-13T22:52:00Z" },
   "basemap": "ready",
-  "quiet_until": null
+  "quiet": { "until": null, "asleep": false, "awake_until": null }
 }
 ```
 
@@ -130,7 +130,13 @@ What is on screen and what will happen next. ymas polls this, or long-polls it.
   `frame` timestamps on partial updates, which would wake ymas every minute for
   nothing).
 - `basemap`: `ready` | `building` | `none` (section 5.3).
-- `quiet_until` is the end of quiet hours, or `null` outside them.
+- `quiet.until` is the end of quiet hours, or `null` outside them.
+  `quiet.asleep` is `true` while yaft sleeps through them: it shows "Quiet
+  hour: press a key to wake up", fetches nothing and draws nothing, and the
+  rest of the status is the last state before it fell asleep.
+  `quiet.awake_until` is set while a key press keeps it awake (for
+  `[config.quiet_hours] wake_minutes`). Wake it with the `wake` command
+  (section 7).
 
 ### Long poll: `GET /api/v1/status?since=<rev>&wait=<seconds>`
 
@@ -303,9 +309,15 @@ that follows the zoom radius.
 { "command": "next" }
 ```
 
-`next`, `previous` and `refresh`, exactly as `POST /command` with a plain-text
-body. The old endpoint stays for the Inkplate firmware. Answers `202` with
-the status.
+`next`, `previous`, `refresh` and `wake`, exactly as `POST /command` with a
+plain-text body. The old endpoint stays for the Inkplate firmware. Answers
+`202` with the status.
+
+While yaft is asleep in quiet hours, any command only wakes it (for
+`wake_minutes`) and does nothing else, the same as a touch pad. `wake` while
+awake does nothing. `PUT /api/v1/temporary` and `PUT /api/v1/view` also wake
+it first. Until this API exists, ymas can wake yaft with
+`POST /command` and the body `wake`, which works today.
 
 ## 8. ATC audio: what yaft provides
 
@@ -411,9 +423,6 @@ server on an ephemeral port as the existing tests do.
 
 ## 13. Open questions
 
-- Should a temporary stop survive quiet hours (shown, but only refreshed at
-  `quiet_hours.refresh`), or should quiet hours refuse it? This draft shows it
-  and lets the quiet refresh rate apply.
 - Should the chosen view persist across restarts (a `default_view` setting, or
   a small state file)?
 - Does ymas want a smaller preview image (for example `/frame.png?w=640`) to
