@@ -59,8 +59,7 @@ class QuietHoursConfig:
     enabled: bool = False
     start: str = "23:00"
     end: str = "07:00"
-    refresh: int = 3600
-    wake_for_emergencies: bool = True
+    wake_minutes: int = 15  # how long a touch pad (or ymas) wakes the screen for
 
 
 @dataclass
@@ -101,8 +100,18 @@ class StopSettings:
 
 
 @dataclass
+class AtcSource:
+    """One ATC audio stream for an aerodrome. yaft only stores and reports these;
+    ymas plays them (see docs/control-api.md, section 8)."""
+
+    title: str = ""  # e.g. "KROA Tower"
+    url: str = ""  # an http(s) stream or playlist (.pls / .m3u) URL
+
+
+@dataclass
 class AerodromeConfig(StopSettings):
     identifier: str = ""
+    atc: list[AtcSource] = field(default_factory=list)
 
 
 @dataclass
@@ -174,6 +183,7 @@ class Secrets:
     faa_client_id: str = ""
     faa_client_secret: str = ""
     faa_url: str = "https://external-api.faa.gov/notamapi/v1/notams"
+    aircraft_api_key: str = ""  # sent as `x-api-key` to [config.aircraft] `url` (adsb.lol)
 
     @property
     def has_faa(self) -> bool:
@@ -309,6 +319,15 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         # The PhotoPainter's GPIO buttons are gone; don't refuse an older config over it.
         general_raw = {k: v for k, v in general_raw.items() if k != "buttons"}
         warnings.append("[config.buttons] is no longer used (it was for the PhotoPainter); you can delete it")
+    if isinstance(general_raw, dict) and isinstance(general_raw.get("quiet_hours"), dict):
+        qh_raw = general_raw["quiet_hours"]
+        old = [k for k in ("refresh", "wake_for_emergencies") if k in qh_raw]
+        if old:
+            # Quiet hours now stop everything until a pad is pressed; these no longer apply.
+            general_raw = {**general_raw, "quiet_hours": {k: v for k, v in qh_raw.items() if k not in old}}
+            warnings.append(f"[config.quiet_hours] {', '.join(f'`{k}`' for k in old)} no longer used: quiet hours "
+                            "now draw one \"press a key to wake up\" screen and stop; you can delete "
+                            + ("it" if len(old) == 1 else "them"))
     general = _build(GeneralConfig, general_raw, "config", problems)
 
     aero_raw = dict(raw.get("aerodromes") or {})
@@ -318,8 +337,18 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         problems.append("[[aerodromes.watch]] should be written as one or more [[aerodromes.watch]] blocks")
         watch_raw = []
     for i, w in enumerate(watch_raw):
-        a = _build(AerodromeConfig, w, f"aerodromes.watch #{i + 1}", problems)
+        where = f"aerodromes.watch #{i + 1}"
+        atc_raw = []
+        if isinstance(w, dict) and "atc" in w:
+            w = dict(w)
+            atc_raw = w.pop("atc")
+        a = _build(AerodromeConfig, w, where, problems)
         a.identifier = a.identifier.strip().upper()
+        if not isinstance(atc_raw, list):
+            problems.append(f"[{where}] write ATC audio sources as [[aerodromes.watch.atc]] blocks")
+            atc_raw = []
+        for j, src in enumerate(atc_raw):
+            a.atc.append(_build(AtcSource, src, f"{where} atc #{j + 1}", problems))
         aerodromes.watch.append(a)
 
     theme = _build(Theme, raw.get("theme"), "theme", problems)
@@ -375,9 +404,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
             problems.append(f"[config.quiet_hours] `{key}` should be a 24-hour time like \"23:00\", not {getattr(qh, key)!r}")
     if qh.start == qh.end:
         problems.append("[config.quiet_hours] `start` and `end` are the same time")
-    if qh.refresh < d.min_refresh:
-        problems.append(f"[config.quiet_hours] `refresh` ({qh.refresh}) must be at least [config.display] "
-                        f"`min_refresh` ({d.min_refresh})")
+    if not 1 <= qh.wake_minutes <= 720:
+        problems.append("[config.quiet_hours] `wake_minutes` must be between 1 and 720")
 
     q = g.earthquake
     if q.override_minutes <= 0:
@@ -395,6 +423,19 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
             warnings.append(f"[{where}] `{w.identifier}` is listed more than once")
         seen.add(w.identifier)
         _check_stop(w, where, d.min_refresh, problems)
+        titles = set()
+        for j, src in enumerate(w.atc):
+            src.title, src.url = src.title.strip(), src.url.strip()
+            at = f"{where} atc #{j + 1}"
+            if not src.title:
+                problems.append(f"[{at}] `title` is missing")
+            elif src.title.casefold() in titles:
+                warnings.append(f"[{at}] title {src.title!r} is used more than once for this aerodrome")
+            titles.add(src.title.casefold())
+            if not src.url:
+                problems.append(f"[{at}] `url` is missing")
+            elif not src.url.lower().startswith(("http://", "https://")):
+                problems.append(f"[{at}] `url` should start with http:// or https://, not {src.url!r}")
     if aerodromes.show_home_airspace:
         _check_stop(aerodromes.home, "aerodromes.home", d.min_refresh, problems)
 
@@ -434,6 +475,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         faa_client_id=os.environ.get("YAFT_FAA_CLIENT_ID", s.get("client_id", "")),
         faa_client_secret=os.environ.get("YAFT_FAA_CLIENT_SECRET", s.get("client_secret", "")),
         faa_url=s.get("url", Secrets.faa_url),
+        aircraft_api_key=os.environ.get("YAFT_AIRCRAFT_API_KEY",
+                                        ((raw_secrets or {}).get("aircraft") or {}).get("api_key", "")).strip(),
     )
 
     if problems:

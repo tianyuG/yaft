@@ -43,7 +43,8 @@ def test_server_serves_frames_and_commands():
         ImageDraw.Draw(img).rectangle((0, 0, 7, 7), fill=(0, 0, 0))
         disp.show(img, full=False)
         meta = json.load(urllib.request.urlopen(base + "/frame.json"))
-        assert meta == {"id": 1, "full": False, "format": "bw1", "width": 16, "height": 8, "bytes": 16}
+        assert meta == {"id": 1, "full": False, "format": "bw1", "width": 16, "height": 8, "bytes": 16,
+                            "quiet": False}
         assert urllib.request.urlopen(base + "/frame.bin").read() == bytes([0xFF, 0x00] * 8)
         assert urllib.request.urlopen(base + "/frame.png").read()[:4] == b"\x89PNG"
         req = urllib.request.Request(base + "/command", data=b"next", method="POST")

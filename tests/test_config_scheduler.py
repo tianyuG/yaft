@@ -114,3 +114,52 @@ def test_removed_photopainter_settings():
     raw = example()
     raw["config"]["buttons"] = {"next_gpio": 5, "previous_gpio": 6}
     assert any("buttons" in w for w in config.parse(raw).warnings)
+
+
+def _with_atc(*sources):
+    raw = example()
+    raw["aerodromes"]["watch"][0]["atc"] = list(sources)
+    return raw
+
+
+def test_atc_sources_parse():
+    c = config.parse(_with_atc(
+        {"title": "KROA Tower", "url": "http://pi.local:8000/kroa_twr"},
+        {"title": " KROA App/Dep #2 ", "url": "https://example.com/kroa_app2.pls"},
+    ))
+    atc = c.aerodromes.watch[0].atc
+    assert [(s.title, s.url) for s in atc] == [
+        ("KROA Tower", "http://pi.local:8000/kroa_twr"),
+        ("KROA App/Dep #2", "https://example.com/kroa_app2.pls"),
+    ]
+
+
+def test_atc_sources_default_to_none():
+    assert config.parse(example()).aerodromes.watch[0].atc == []
+
+
+def test_atc_source_problems():
+    with pytest.raises(ConfigError) as e:
+        config.parse(_with_atc({"title": "", "url": "ftp://x"}, {"title": "Gnd", "freq": 121.9}))
+    text = str(e.value)
+    assert "`title` is missing" in text
+    assert "should start with http" in text
+    assert "`url` is missing" in text
+    assert "unknown setting `freq`" in text
+
+
+def test_atc_must_be_blocks():
+    raw = example()
+    raw["aerodromes"]["watch"][0]["atc"] = "http://x"
+    with pytest.raises(ConfigError, match=r"\[\[aerodromes.watch.atc\]\]"):
+        config.parse(raw)
+
+
+def test_atc_toml_syntax():
+    text = (ROOT / "config.example.toml").read_text() + '''
+[[aerodromes.watch.atc]]
+title = "KIAD Tower"
+url = "http://pi.local:8000/kiad_twr"
+'''
+    c = config.parse(tomllib.loads(text))
+    assert [s.title for s in c.aerodromes.watch[-1].atc] == ["KIAD Tower"]

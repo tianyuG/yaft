@@ -8,8 +8,10 @@ import json
 import logging
 import time
 from dataclasses import dataclass
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 
@@ -20,6 +22,21 @@ VERSION = "0.1"
 
 class FetchError(Exception):
     pass
+
+
+def retry_after_seconds(value: str | None, default: float = 300, cap: float = 6 * 3600) -> float:
+    """Seconds to wait from a Retry-After header: a number of seconds or an HTTP date."""
+    if value:
+        value = value.strip()
+        try:
+            return max(1.0, min(cap, float(value)))
+        except ValueError:
+            pass
+        try:
+            return max(1.0, min(cap, parsedate_to_datetime(value).timestamp() - time.time()))
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return default
 
 
 @dataclass
@@ -39,6 +56,7 @@ class Http:
         self.session.headers["User-Agent"] = ua
         self.timeout = timeout
         self._cache: dict[str, Result] = {}
+        self._backoff: dict[str, float] = {}  # host -> time.time() before which we don't ask again
 
     @staticmethod
     def _key(method: str, url: str, params: Any, body: Any) -> str:
@@ -46,9 +64,17 @@ class Http:
 
     def _request(self, method, url, *, params=None, json_body=None, headers=None, fixture=None, as_text=False,
                  form=None, timeout=None):
+        host = urlsplit(url).netloc
+        until = self._backoff.get(host, 0)
+        if time.time() < until:
+            raise FetchError(f"{method} {url}: rate limited, not asking again for {until - time.time():.0f} s")
         try:
             r = self.session.request(method, url, params=params, json=json_body, data=form, headers=headers,
                                      timeout=timeout or self.timeout)
+            if r.status_code == 429:
+                wait = retry_after_seconds(r.headers.get("Retry-After"))
+                self._backoff[host] = time.time() + wait
+                raise FetchError(f"{method} {url}: 429 Too Many Requests; waiting {wait:.0f} s")
             r.raise_for_status()
             return r.text if as_text else r.json()
         except (requests.RequestException, ValueError) as e:

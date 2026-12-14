@@ -106,14 +106,15 @@ What is on screen and what will happen next. ymas polls this, or long-polls it.
     },
     "entered_at": "2026-12-13T22:41:02Z",
     "until": "2026-12-13T22:56:02Z",
-    "in_config": false
+    "in_config": false,
+    "atc": []
   },
   "view": "radar",
   "radius_nm": 20,
   "rotation": { "index": 0, "count": 3, "keys": ["KROA", "KLYH", "HOME"] },
   "frame": { "id": 412, "drawn_at": "2026-12-13T22:49:40Z", "next_full_at": "2026-12-13T22:52:00Z" },
   "basemap": "ready",
-  "quiet_until": null
+  "quiet": { "until": null, "asleep": false, "awake_until": null }
 }
 ```
 
@@ -122,11 +123,20 @@ What is on screen and what will happen next. ymas polls this, or long-polls it.
   `home`, it is the nearest large or medium airport, which is what the right
   panel already shows.
 - `stop.until` is set for `earthquake` and `temporary`, `null` otherwise.
+- `stop.atc` lists the ATC audio sources configured for this airport
+  (section 8), in config order, as `[{"title": …, "url": …}]`. Empty when
+  there are none, including for temporary stops of airports not in the config.
 - `rev` goes up by one whenever anything in this document changes (except the
   `frame` timestamps on partial updates, which would wake ymas every minute for
   nothing).
 - `basemap`: `ready` | `building` | `none` (section 5.3).
-- `quiet_until` is the end of quiet hours, or `null` outside them.
+- `quiet.until` is the end of quiet hours, or `null` outside them.
+  `quiet.asleep` is `true` while yaft sleeps through them: it shows "Quiet
+  hour: press a key to wake up", fetches nothing and draws nothing, and the
+  rest of the status is the last state before it fell asleep.
+  `quiet.awake_until` is set while a key press keeps it awake (for
+  `[config.quiet_hours] wake_minutes`). Wake it with the `wake` command
+  (section 7).
 
 ### Long poll: `GET /api/v1/status?since=<rev>&wait=<seconds>`
 
@@ -299,32 +309,53 @@ that follows the zoom radius.
 { "command": "next" }
 ```
 
-`next`, `previous` and `refresh`, exactly as `POST /command` with a plain-text
-body. The old endpoint stays for the Inkplate firmware. Answers `202` with
-the status.
+`next`, `previous`, `refresh` and `wake`, exactly as `POST /command` with a
+plain-text body. The old endpoint stays for the Inkplate firmware. Answers
+`202` with the status.
+
+While yaft is asleep in quiet hours, any command only wakes it (for
+`wake_minutes`) and does nothing else, the same as a touch pad. `wake` while
+awake does nothing. `PUT /api/v1/temporary` and `PUT /api/v1/view` also wake
+it first. Until this API exists, ymas can wake yaft with
+`POST /command` and the body `wake`, which works today.
 
 ## 8. ATC audio: what yaft provides
 
-ymas plays ATC audio through its speaker and 3.5 mm jack. Which feeds exist,
-how to reach them and what their terms allow is being researched separately,
-so this spec keeps the audio source outside yaft entirely:
+ymas plays ATC audio through its speaker and 3.5 mm jack. LiveATC has no API,
+and its terms forbid linking to its streams directly or fetching them other
+than from a browser without its permission, so neither yaft nor ymas has a
+built-in feed directory. Instead, the user lists the channels they want for
+each aerodrome in `config.toml`, and yaft passes them on:
 
-- yaft's job ends at `stop.airport` in the status (ICAO, IATA, ident,
-  position). That is enough for ymas to look up feeds in whatever source it
-  uses, LiveATC or another, and to show a channel picker.
+```toml
+[[aerodromes.watch]]
+identifier = "KROA"
+
+[[aerodromes.watch.atc]]
+title = "KROA Tower"
+url = "http://raspberrypi.local:8000/kroa_twr"
+
+[[aerodromes.watch.atc]]
+title = "KROA App/Dep #2"
+url = "http://raspberrypi.local:8000/kroa_app2"
+```
+
+- `title` is the channel name ymas shows; `url` is any http(s) stream or
+  playlist (`.pls`, `.m3u`), such as the user's own RTLSDR-Airband Icecast
+  server. yaft checks only that both are set and that the URL is http(s); it
+  never opens the URL.
+- yaft reports the list for the airport on screen as `stop.atc` in the status
+  (section 4). ymas shows it as a channel picker and plays the chosen URL.
 - ymas follows `stop.airport.ident` through the long poll and retunes when it
   changes. It may also offer "stay on this feed" so that audio doesn't jump on
   every rotation step; that is ymas's choice and needs nothing from yaft.
-- A feed directory, if one is needed, lives in ymas (bundled file or its own
-  fetch), behind an interface along the lines of
-  `feeds_for(icao) -> [{id, name, frequency_mhz, url}]`, so the source can be
-  swapped without touching yaft.
+- For `home` and `earthquake` stops, `stop.atc` is the list of the watched
+  aerodrome with the same ident as `stop.airport`, if there is one.
 
 Possible later extension, not part of `v1`: `GET /api/v1/airports/<code>/frequencies`
 backed by OurAirports' `airport-frequencies.csv` (about 1 MB, refreshed like
 the runway list), which would give ymas tower, ground and ATIS frequencies to
-label channels with, even for airports the audio source doesn't cover. It is
-left out until the audio research shows ymas needs it.
+label channels with, even for airports with no configured source.
 
 ## 9. Security on the home network
 
@@ -392,12 +423,9 @@ server on an ephemeral port as the existing tests do.
 
 ## 13. Open questions
 
-- Should a temporary stop survive quiet hours (shown, but only refreshed at
-  `quiet_hours.refresh`), or should quiet hours refuse it? This draft shows it
-  and lets the quiet refresh rate apply.
 - Should the chosen view persist across restarts (a `default_view` setting, or
   a small state file)?
 - Does ymas want a smaller preview image (for example `/frame.png?w=640`) to
   show on its 640×480 screen? Scaling on the Pi costs a little CPU per request;
   ymas can also scale the full PNG itself.
-- Frequencies endpoint (section 8): wait for the audio research.
+- Frequencies endpoint (section 8): only if configured titles turn out not to be enough.

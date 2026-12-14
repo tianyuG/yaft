@@ -99,8 +99,9 @@ Edit `config.toml`. Every setting has a comment above it. The ones to look at fi
 | `[config.display] orientation`, `flip` | how the Inkplate is mounted |
 | `[aerodromes]` | the airports to cycle through, and `show_home_airspace` |
 
-Leave `profile = "inkplate10_bw"` and `driver = "http"`. If you have FAA credentials, put
-them in `secrets.toml`.
+Leave `profile = "inkplate10_bw"` and `driver = "http"`. If you have FAA credentials or an
+adsb.lol API key, put them in `secrets.toml`. Without a key adsb.lol allows 500 requests a
+day, and yaft makes 2,880 a day at the default `poll_interval = 30`.
 
 Check it, download the airport database and map outlines, and render a preview:
 

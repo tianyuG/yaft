@@ -26,7 +26,7 @@ from .providers.notam import FaaNotams
 from .providers.routes import Routes, infer_from_airport
 from .providers.weather import NWS, Alert
 from .render.model import MapData, PanelData, ScreenData
-from .render.screen import render, to_native
+from .render.screen import render, render_quiet, to_native
 from .scheduler import Scheduler, Stop
 from .quiet import parse_hhmm, window_end
 from .timefmt import time_synced, zulu_offset
@@ -45,6 +45,7 @@ class App:
         self.offline = offline
         self.cache_dir = cache_dir or cfg.cache_dir
         self.clock = clock or (lambda: dt.datetime.now().astimezone())
+        self.awake_until: dt.datetime | None = None  # a pad press during quiet hours wakes yaft until then
         g = cfg.config
         unit = cfg.aerodromes.radius_unit
 
@@ -62,7 +63,7 @@ class App:
         if self.airports.runways_csv is None:
             log.warning("no runway data in %s/ourairports; the RUNWAYS section is hidden until "
                         "`python -m yaft prefetch` downloads it", self.cache_dir)
-        self.aircraft = AircraftSource(http, g.aircraft.url)
+        self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key)
         self.routes = Routes(http) if g.aircraft.routes else None
         self.weather = NWS(http, *self.home)
         self.metar = MetarSource(http)
@@ -100,6 +101,18 @@ class App:
             return None
         return window_end(self.clock(), parse_hhmm(qh.start), parse_hhmm(qh.end))
 
+    def asleep(self) -> bool:
+        """In quiet hours and not woken: fetch nothing, draw nothing."""
+        if self.quiet_end() is None:
+            return False
+        return self.awake_until is None or self.clock() >= self.awake_until
+
+    def wake(self) -> dt.datetime:
+        """Wake for `wake_minutes` (never past the end of quiet hours, which wakes anyway)."""
+        self.awake_until = self.clock() + dt.timedelta(minutes=self.cfg.config.quiet_hours.wake_minutes)
+        log.info("woken until %s", f"{self.awake_until:%H:%M}")
+        return self.awake_until
+
     # ------------------------------------------------------------------ data
 
     def basemap_for(self, stop: Stop) -> basemap_mod.Basemap | None:
@@ -132,7 +145,10 @@ class App:
 
     def _fetch_aircraft(self, stop: Stop) -> tuple[list[Aircraft], bool]:
         try:
-            return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm)
+            # Polls, partial updates and redraws share one fetch per poll interval, so
+            # the request count is set by `poll_interval` alone (adsb.lol meters it).
+            ttl = max(5, self.cfg.config.aircraft.poll_interval - 2)
+            return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm, ttl=ttl)
         except Exception as e:  # noqa: BLE001
             log.warning("aircraft: %s", e)
             return [], True
@@ -178,9 +194,8 @@ class App:
             as_of=now_utc, stale=stale, is_home=stop.kind == "home",
             epicenter=(stop.note.lat, stop.note.lon) if stop.kind == "earthquake" else None,
         )
-        quiet_until = self.quiet_end()
-        if quiet_until:
-            map_data.note = f"quiet until {quiet_until:%H:%M}"
+        if self.quiet_end() and self.awake_until:
+            map_data.note = f"awake until {min(self.awake_until, self.quiet_end()):%H:%M}"
 
         try:
             weather = self.weather.current()
@@ -288,8 +303,7 @@ class App:
         next_draw = time.monotonic()  # draw straight away at start-up
         next_poll = time.monotonic() + g.aircraft.poll_interval
         next_quake = time.monotonic()
-        qh = g.quiet_hours
-        was_quiet = False
+        was_asleep = False
         # Screens with fast partial updates also get a quick update every
         # `partial_interval` (clock, positions, weather) between full redraws.
         partial = self.cfg.profile.partial_refresh and display.supports_partial
@@ -310,34 +324,52 @@ class App:
         try:
             while True:
                 now = time.monotonic()
-                quiet_end = self.quiet_end()
-                quiet = quiet_end is not None
-                wake = not quiet or qh.wake_for_emergencies
-                if was_quiet and not quiet:  # quiet hours just ended: catch up straight away
-                    next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
-                was_quiet = quiet
+                asleep = self.asleep()
+                if asleep and not was_asleep:  # quiet hours started, or a wake-up ran out: say so, then stop
+                    self.awake_until = None
+                    try:
+                        img = render_quiet(self.cfg, self.quiet_end())
+                        display.set_quiet(True)
+                        display.show(to_native(img, self.cfg) if display.native else img, full=True)
+                        log.info("quiet hours: asleep until %s or a key press", f"{self.quiet_end():%H:%M}")
+                    except Exception:  # noqa: BLE001
+                        log.exception("drawing the quiet screen failed")
+                    last_draw = now
+                elif was_asleep and not asleep:  # woken, or quiet hours ended: catch up straight away
+                    display.set_quiet(False)
+                    next_draw = max(now, last_draw + manual_floor)
+                    next_poll = now + g.aircraft.poll_interval
+                    next_minor = math.inf
+                was_asleep = asleep
                 # ---- commands: Inkplate touch pads, POST /command
                 try:
                     while True:
                         cmd = self.commands.get_nowait()
                         log.info("command: %s", cmd)
+                        if asleep:  # any key only wakes; it doesn't also change aerodrome
+                            self.wake()
+                            continue
                         if cmd in ("next", "previous"):
                             self.scheduler.step(+1 if cmd == "next" else -1, now)
-                        next_draw = max(now, last_draw + manual_floor)
+                        if cmd != "wake":
+                            next_draw = max(now, last_draw + manual_floor)
                 except queue.Empty:
                     pass
-                if self.scheduler.tick(now) and not quiet:
+                if asleep:
+                    time.sleep(0.5)
+                    continue
+                if self.scheduler.tick(now):
                     next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if now >= next_poll:
                     next_poll = now + g.aircraft.poll_interval
-                    if self.check_emergencies() and g.aircraft.redraw_on_emergency and wake:
+                    if self.check_emergencies() and g.aircraft.redraw_on_emergency:
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if self.usgs and now >= next_quake:
                     next_quake = now + 120
-                    if self.check_earthquakes() and wake:
+                    if self.check_earthquakes():
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
 
-                if partial and not quiet and now >= next_minor and next_minor < next_draw - 5:
+                if partial and now >= next_minor and next_minor < next_draw - 5:
                     started = time.monotonic()
                     took = draw(advance=False, full=False)
                     next_minor = self._aligned(started + d.partial_interval, expected, earliest=started + 10)
@@ -348,11 +380,7 @@ class App:
                     took = draw(advance=True, full=True)
                     expected = 0.7 * expected + 0.3 * took
                     last_draw = started
-                    interval = qh.refresh if quiet else self.scheduler.refresh
-                    due = started + interval
-                    if quiet:  # don't sleep past the end of quiet hours
-                        end_mono = now + (quiet_end - self.clock()).total_seconds()
-                        due = min(due, end_mono - expected)
+                    due = started + self.scheduler.refresh
                     next_draw = self._aligned(due, expected, earliest=started + d.min_refresh)
                     if partial:
                         next_minor = self._aligned(started + d.partial_interval, expected, earliest=started + 10)

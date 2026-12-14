@@ -14,5 +14,8 @@ class Display:
         """Draw a frame. `full=False` asks for a fast partial update, if the screen can."""
         raise NotImplementedError
 
+    def set_quiet(self, quiet: bool) -> None:
+        """Tell the screen that yaft is asleep for quiet hours (it can poll less often)."""
+
     def close(self) -> None:
         pass

@@ -14,6 +14,9 @@
  *
  * Touch pads (boards with the internal expander fitted) send commands to yaft:
  *   PAD1 = previous aerodrome, PAD2 = redraw now, PAD3 = next aerodrome.
+ *   During quiet hours yaft shows "Quiet hour: press a key to wake up" and
+ *   sets "quiet": true in frame.json; any pad then wakes yaft, and this sketch
+ *   polls only every QUIET_POLL_MS meanwhile.
  * Swap the PAD_* defines below if yours are labelled the other way round.
  *
  * Build with the Soldered Inkplate Arduino library and board package; pick the
@@ -32,6 +35,7 @@ static const int MAX_PARTIALS = 30;             // force a full refresh after th
 static const uint32_t WIFI_TIMEOUT_MS = 30000;
 static const uint32_t FAST_POLL_MS = 500;       // poll quickly for a while after a touch
 static const uint32_t FAST_POLL_FOR_MS = 15000;
+static const uint32_t QUIET_POLL_MS = 60000;    // while yaft sleeps through quiet hours
 
 #define PAD_PREVIOUS PAD1
 #define PAD_REFRESH PAD2
@@ -40,6 +44,7 @@ static const uint32_t FAST_POLL_FOR_MS = 15000;
 Inkplate display(INKPLATE_1BIT);
 
 long lastId = -1;
+bool yaftQuiet = false;
 int partialsSinceFull = 0;
 uint8_t *frameBuf = nullptr;
 size_t frameCap = 0;
@@ -202,7 +207,7 @@ void loop() {
         fastUntil = millis() + FAST_POLL_FOR_MS;  // yaft redraws within seconds; pick it up quickly
     }
 
-    uint32_t interval = millis() < fastUntil ? FAST_POLL_MS : POLL_MS;
+    uint32_t interval = millis() < fastUntil ? FAST_POLL_MS : yaftQuiet ? QUIET_POLL_MS : POLL_MS;
     if (lastPoll && millis() - lastPoll < interval) {
         delay(30);
         return;
@@ -218,6 +223,7 @@ void loop() {
         Serial.println("frame.json: no answer");
         return;  // keep showing the last frame; yaft may be restarting
     }
+    yaftQuiet = jsonBool(meta, "quiet");
     long id = jsonLong(meta, "id");
     if (id <= 0 || id == lastId) return;
 

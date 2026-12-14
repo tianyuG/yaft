@@ -11,7 +11,11 @@ The screen polls `/frame.json` (a few bytes) and, when `id` changes, downloads
                        format "grey3": 4 bits per pixel (high nibble first),
                                       values 0 (black) to 7 (white)
   GET  /frame.png    the same frame as a PNG, for checking in a browser
-  POST /command      body "next", "previous" (change aerodrome) or "refresh" (redraw now)
+                     "quiet" is true while yaft sleeps through quiet hours; the screen
+                     then polls less often (a touch pad still wakes yaft at once)
+  POST /command      body "next", "previous" (change aerodrome), "refresh" (redraw now) or
+                     "wake" (end the quiet-hours sleep). During that sleep any command wakes
+                     yaft and does nothing else.
 
 There is no authentication: bind it to your local network only.
 """
@@ -32,7 +36,7 @@ from .base import Display
 
 log = logging.getLogger(__name__)
 
-COMMANDS = {"next", "previous", "refresh"}
+COMMANDS = {"next", "previous", "refresh", "wake"}
 
 
 def encode(image: Image.Image, pal: Palette) -> tuple[str, bytes]:
@@ -71,7 +75,7 @@ class HttpDisplay(Display):
         self.pal = pal
         self.commands = commands
         self._lock = threading.Lock()
-        self._meta = {"id": 0, "full": True, "format": "", "width": 0, "height": 0, "bytes": 0}
+        self._meta = {"id": 0, "full": True, "format": "", "width": 0, "height": 0, "bytes": 0, "quiet": False}
         self._bin = b""
         self._png = b""
         display = self
@@ -126,8 +130,12 @@ class HttpDisplay(Display):
         image.save(buf, "PNG")
         with self._lock:
             self._meta = {"id": self._meta["id"] + 1, "full": full, "format": fmt, "width": image.width,
-                          "height": image.height, "bytes": len(binary)}
+                          "height": image.height, "bytes": len(binary), "quiet": self._meta["quiet"]}
             self._bin, self._png = binary, buf.getvalue()
+
+    def set_quiet(self, quiet: bool) -> None:
+        with self._lock:
+            self._meta = {**self._meta, "quiet": quiet}
 
     def close(self) -> None:
         self.server.shutdown()

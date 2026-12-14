@@ -170,7 +170,11 @@ url = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
 routes = true
 
 # How often, in seconds, to check aircraft between redraws. This draws nothing
-# on screen. It is how emergency squawks are noticed quickly.
+# on screen. It is how emergency squawks are noticed quickly. Redraws reuse the
+# latest check, so this sets how many requests yaft makes: 86400 / poll_interval
+# a day (2,880 at 30 s). adsb.lol allows 500 a day per IP without an API key,
+# 1,000 with a free key and 7,200 if you feed it; put the key in secrets.toml.
+# During quiet hours yaft makes no requests at all (see [config.quiet_hours]).
 poll_interval = 30
 
 # When an aircraft starts squawking an emergency code (7500/7600/7700), redraw
@@ -206,11 +210,14 @@ override_minutes = 120
 
 
 # -----------------------------------------------------------------------------
-#  [config.quiet_hours]: redraw less often at night (optional)
+#  [config.quiet_hours]: sleep at night (optional)
 #
-#  E-paper wears with every refresh. A quiet window, for example overnight,
-#  redraws only every `refresh` seconds, which roughly doubles the panel's
-#  expected life. Normal redraws resume as soon as the window ends.
+#  When the quiet window starts, the screen shows "Quiet hour: press a key to
+#  wake up" and yaft stops: no aircraft, weather or earthquake requests and no
+#  redraws, so nothing wears the panel or uses up API quota. Pressing any of
+#  the Inkplate's three touch pads (or "Wake yaft" on ymas) wakes it for
+#  `wake_minutes`; then it goes back to sleep. Normal running resumes by
+#  itself when the window ends. Emergencies don't wake it while it sleeps.
 # -----------------------------------------------------------------------------
 [config.quiet_hours]
 
@@ -222,14 +229,10 @@ enabled = false
 start = "23:00"
 end = "07:00"
 
-# Seconds between redraws during quiet hours (3600 = once an hour). The map
-# shows "quiet until 07:00" so the clock isn't mistaken for the current time.
-refresh = 3600
-
-# true still redraws early when an aircraft squawks an emergency or an
-# earthquake override starts. false keeps the screen untouched until the
-# next quiet-hours redraw.
-wake_for_emergencies = true
+# Minutes a key press keeps yaft awake during quiet hours. The press only
+# wakes it; it doesn't also change aerodrome. The map shows "awake until
+# HH:MM" meanwhile.
+wake_minutes = 15
 
 
 # -----------------------------------------------------------------------------
@@ -289,6 +292,23 @@ max_aircraft = 6
 # nothing in range, the other gets every redraw. false labels the nearest
 # aircraft that haven't had a label yet, of either kind.
 split_commercial = false
+
+# ATC audio sources for this aerodrome (optional). yaft doesn't play audio:
+# it reports these to ymas, the handheld controller, which lists them as
+# channels and plays the one you pick. Add one [[aerodromes.watch.atc]] block
+# per channel, under the [[aerodromes.watch]] block it belongs to.
+#   title: the channel name ymas shows, e.g. "KROA Tower".
+#   url:   an http(s) stream or playlist (.pls / .m3u) URL, e.g. your own
+#          RTLSDR-Airband Icecast server. Check that the feed's terms allow
+#          this kind of use: LiveATC, for one, asks not to be linked to
+#          directly without asking them first.
+# [[aerodromes.watch.atc]]
+# title = "KROA Tower"
+# url = "http://raspberrypi.local:8000/kroa_twr"
+#
+# [[aerodromes.watch.atc]]
+# title = "KROA App/Dep #2"
+# url = "http://raspberrypi.local:8000/kroa_app2"
 
 # [[aerodromes.watch]]
 # identifier = "KIAD"
