@@ -12,17 +12,15 @@
  *   "bw1"   1 bit per pixel, rows padded to whole bytes, MSB first, 1 = black
  *   "grey3" 4 bits per pixel, high nibble first, 0 = black ... 7 = white
  *
- * Touch pads (the original e-radionica Inkplate 10 only) send commands to yaft:
- *   pad 1 = previous aerodrome, pad 2 = redraw now, pad 3 = next aerodrome.
- *   During quiet hours yaft shows "Quiet hour: press a key to wake up" and
- *   sets "quiet": true in frame.json; any pad then wakes yaft, and this sketch
- *   polls only every QUIET_POLL_MS meanwhile.
- * Swap the PAD_* defines below if yours are labelled the other way round.
+ * Touch pads are left out for now; send next / previous / refresh to yaft's
+ * POST /command (e.g. with curl) to switch aerodromes.
+ * During quiet hours yaft sets "quiet": true in frame.json and this sketch polls
+ * only every QUIET_POLL_MS.
  *
  * Build with the Soldered Inkplate Arduino library and board package; pick the
  * board entry that matches your Inkplate 10 revision. Copy secrets.example.h
  * to secrets.h first. Tested against InkplateLibrary 11.2.3 with Inkplate Boards
- * 4.0.0; the touch pad code also builds with the 10.x library (readTouchpad).
+ * 4.0.0.
  */
 
 #include "Inkplate.h"
@@ -34,14 +32,7 @@
 static const uint32_t POLL_MS = 5000;           // how often to ask for a new frame
 static const int MAX_PARTIALS = 30;             // force a full refresh after this many partial updates
 static const uint32_t WIFI_TIMEOUT_MS = 30000;
-static const uint32_t FAST_POLL_MS = 500;       // poll quickly for a while after a touch
-static const uint32_t FAST_POLL_FOR_MS = 15000;
 static const uint32_t QUIET_POLL_MS = 60000;    // while yaft sleeps through quiet hours
-
-// Pad numbers, counted left to right.
-#define PAD_PREVIOUS 1
-#define PAD_REFRESH 2
-#define PAD_NEXT 3
 
 Inkplate display(INKPLATE_1BIT);
 
@@ -50,24 +41,6 @@ bool yaftQuiet = false;
 int partialsSinceFull = 0;
 uint8_t *frameBuf = nullptr;
 size_t frameCap = 0;
-
-// The touch pad API changed in InkplateLibrary 11: display.readTouchpad(PAD1..PAD3)
-// became display.touchpad.read(1..3), and the PAD* macros went away. Version 11
-// also offers the pads only for the e-radionica Inkplate 10 (ARDUINO_INKPLATE10);
-// the Soldered Inkplate 10 has none, so there the pads simply never fire.
-#if defined(PAD1)  // InkplateLibrary 10.x and older
-#define YAFT_HAS_TOUCHPADS 1
-static bool padDown(uint8_t pad) {
-    const uint8_t pins[3] = {PAD1, PAD2, PAD3};
-    return display.readTouchpad(pins[pad - 1]);
-}
-#elif defined(ARDUINO_INKPLATE10)  // InkplateLibrary 11+
-#define YAFT_HAS_TOUCHPADS 1
-static bool padDown(uint8_t pad) { return display.touchpad.read(pad); }
-#else
-#define YAFT_HAS_TOUCHPADS 0
-static bool padDown(uint8_t) { return false; }
-#endif
 
 // ---------------------------------------------------------------- tiny JSON helpers (flat object only)
 
@@ -114,38 +87,6 @@ static bool connectWifi() {
     uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_TIMEOUT_MS) delay(250);
     return WiFi.status() == WL_CONNECTED;
-}
-
-// ---------------------------------------------------------------- touch pads -> POST /command
-
-static bool sendCommand(const char *cmd) {
-    HTTPClient http;
-    http.setTimeout(5000);
-    if (!http.begin(String(YAFT_URL) + "/command")) return false;
-    http.addHeader("Content-Type", "text/plain");
-    int code = http.POST((uint8_t *)cmd, strlen(cmd));
-    http.end();
-    Serial.printf("command %s -> %d\n", cmd, code);
-    return code == 200;
-}
-
-// Returns the command for a pad that was just touched (released -> touched), or nullptr.
-static const char *touchedCommand() {
-    if (!YAFT_HAS_TOUCHPADS) return nullptr;
-    static bool wasDown[3] = {false, false, false};
-    static uint32_t lastFire = 0;
-    const uint8_t pads[3] = {PAD_PREVIOUS, PAD_REFRESH, PAD_NEXT};
-    const char *cmds[3] = {"previous", "refresh", "next"};
-    const char *fired = nullptr;
-    for (int i = 0; i < 3; i++) {
-        bool down = padDown(pads[i]);
-        if (down && !wasDown[i] && millis() - lastFire > 400) {  // 400 ms debounce
-            fired = cmds[i];
-            lastFire = millis();
-        }
-        wasDown[i] = down;
-    }
-    return fired;
 }
 
 // ---------------------------------------------------------------- fetching
@@ -221,14 +162,7 @@ void setup() {
 
 void loop() {
     static uint32_t lastPoll = 0;
-    static uint32_t fastUntil = 0;
-
-    const char *cmd = touchedCommand();
-    if (cmd && connectWifi() && sendCommand(cmd)) {
-        fastUntil = millis() + FAST_POLL_FOR_MS;  // yaft redraws within seconds; pick it up quickly
-    }
-
-    uint32_t interval = millis() < fastUntil ? FAST_POLL_MS : yaftQuiet ? QUIET_POLL_MS : POLL_MS;
+    uint32_t interval = yaftQuiet ? QUIET_POLL_MS : POLL_MS;
     if (lastPoll && millis() - lastPoll < interval) {
         delay(30);
         return;
