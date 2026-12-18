@@ -197,3 +197,30 @@ def test_date_line_can_be_hidden():
     cfg.config.date_format = ""
     without = App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW).render_frame(NOW)
     assert with_date.tobytes() != without.tobytes()
+
+
+def test_sans_font_added_after_start_is_picked_up(tmp_path):
+    import shutil
+
+    from yaft.config import FontFamily, FontsConfig
+    from yaft.render import fonts
+
+    sans = tmp_path / "Sans-Book.ttf"
+    cfg = FontsConfig(sans=FontFamily(regular=str(sans)))
+    try:
+        fonts.configure(cfg)
+        assert Path(fonts.font("sans", 20).main.path) != sans  # not there yet: a fallback
+        shutil.copy(fonts.ASSETS / "IosevkaTerm-Regular.ttf", sans)
+        fonts.configure(cfg)  # done for every frame
+        assert Path(fonts.font("sans", 20).main.path) == sans
+    finally:
+        fonts.configure(FontsConfig())
+
+
+def test_font_path_from_another_computer_falls_back_to_assets_fonts(tmp_path):
+    from yaft.config import _resolve_font
+
+    path, ok = _resolve_font("/Users/someone/yaft/assets/fonts/IosevkaTerm-Bold.ttf", tmp_path)
+    assert ok and Path(path).parent.name == "fonts" and Path(path).name == "IosevkaTerm-Bold.ttf"
+    path, ok = _resolve_font("assets/fonts/Nope-Regular.ttf", tmp_path)
+    assert not ok and path == str(tmp_path / "assets/fonts/Nope-Regular.ttf")
