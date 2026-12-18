@@ -233,12 +233,27 @@ step 6.
    frame.
 
 The sketch compiles against InkplateLibrary 11.2.3 for both board entries. If a later
-library release renames something, the error names the line.
+library release renames something, the error names the line; the touch-pad reads
+(`padDown` near the top of the sketch) are the likeliest place.
 
-## 7. Switch aerodromes
+## 7. Try the touch pads
 
-The sketch leaves the Inkplate's touch pads out for now. Send the commands from the Mac
-instead (`next`, `previous` or `refresh`); the new frame appears within about 10 seconds:
+The three pads on the front send:
+
+| Pad | Action |
+|---|---|
+| 1 | previous aerodrome |
+| 2 | redraw now |
+| 3 | next aerodrome |
+
+The Inkplate library only offers the pads on the **e-radionica Inkplate 10** board entry.
+Built for **Soldered Inkplate 10**, the sketch leaves them out and the `curl` commands below
+are the way to switch aerodromes.
+
+The new frame appears within about 10 seconds. Which pad is physically where hasn't been
+checked: if the order feels wrong, swap the `PAD_PREVIOUS` / `PAD_REFRESH` / `PAD_NEXT`
+defines near the top of the sketch and upload it again. The same
+commands work from the Mac:
 
 ```bash
 curl -X POST --data next http://yaft.local:8080/command

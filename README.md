@@ -66,8 +66,8 @@ and run `./deploy/hotspot.sh`: the dongle then serves the same network on a chan
 from your home Wi-Fi. Or let the screen join your home Wi-Fi (give the Pi a reserved IP in
 your router).
 
-The server takes *previous*, *redraw now* and *next* commands from anything on your network
-(the Inkplate sketch leaves its touch pads out for now):
+The Inkplate's three touch pads send *previous*, *redraw now* and *next*. The same server
+takes these commands from anything else on your network:
 
 ```bash
 curl -X POST --data next http://<pi>:8080/command
@@ -181,7 +181,7 @@ tests/fixtures/      recorded responses for offline renders and tests
 
 - **Emergency flight view:** jump to a full-screen view of an emergency aircraft.
 - **FlightWall Mini mode:** direction arrows relative to `facing`, plus climb/level/descent shapes.
-- **Remote control:** `POST /command` (`next`, `previous`, `refresh`) works with the `http` driver.
+- **Remote control:** `POST /command` (`next`, `previous`, `refresh`) and the Inkplate touch pads work with the `http` driver.
   Still to do: jumping to a specific aerodrome, and USB.
 - **FAA NAS Status:** airport delays and airline events.
 - **Countries besides the US:** weather, alert and geocoding providers.
