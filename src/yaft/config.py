@@ -55,6 +55,14 @@ class EarthquakeConfig:
 
 
 @dataclass
+class LogConfig:
+    file: str = ""  # e.g. "logs/yaft.log"; relative to config.toml. "" = no log file
+    level: str = "info"  # "debug" also records every request and the feed's remaining quota
+    max_kb: int = 1024  # rotate the file at this size
+    keep: int = 3  # old files kept (yaft.log.1 ... yaft.log.3)
+
+
+@dataclass
 class QuietHoursConfig:
     enabled: bool = False
     start: str = "23:00"
@@ -84,6 +92,7 @@ class GeneralConfig:
     aircraft: AircraftConfig = field(default_factory=AircraftConfig)
     earthquake: EarthquakeConfig = field(default_factory=EarthquakeConfig)
     quiet_hours: QuietHoursConfig = field(default_factory=QuietHoursConfig)
+    log: LogConfig = field(default_factory=LogConfig)
 
 
 @dataclass
@@ -230,7 +239,7 @@ def _build(cls, data: Any, where: str, problems: list[str]):
             continue
         f = known[key]
         default = getattr(cls(), key)
-        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, QuietHoursConfig,
+        if isinstance(default, (DisplayConfig, AircraftConfig, EarthquakeConfig, QuietHoursConfig, LogConfig,
                                 StopSettings, FontsConfig, FontFamily)):
             kwargs[key] = _build(type(default), value, f"{where}.{key}", problems)
             continue
@@ -398,6 +407,14 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     if a.poll_interval < 5:
         problems.append("[config.aircraft] `poll_interval` must be at least 5 seconds")
 
+    lg = g.log
+    lg.level = lg.level.lower()
+    _choice(problems, "config.log", "level", lg.level, ["debug", "info", "warning"])
+    if lg.max_kb < 16:
+        problems.append("[config.log] `max_kb` must be at least 16")
+    if lg.keep < 0:
+        problems.append("[config.log] `keep` can't be negative")
+
     qh = g.quiet_hours
     for key in ("start", "end"):
         if parse_hhmm(getattr(qh, key)) is None:
@@ -478,6 +495,14 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         aircraft_api_key=os.environ.get("YAFT_AIRCRAFT_API_KEY",
                                         ((raw_secrets or {}).get("aircraft") or {}).get("api_key", "")).strip(),
     )
+
+    # Without a key adsb.lol reports its quota, and yaft paces itself to fit (see
+    # AircraftSource.pace_seconds). Keyed requests may come without that report.
+    per_day = 86400 / a.poll_interval if a.poll_interval > 0 else 0
+    if "api.adsb.lol" in a.url and secrets.aircraft_api_key and per_day > 1000:
+        warnings.append(
+            f"[config.aircraft] `poll_interval` = {a.poll_interval} s is {per_day:.0f} requests a day; a free "
+            "adsb.lol key allows 1,000 (feeders 7,200). Use 90 or more unless you feed adsb.lol")
 
     if problems:
         raise ConfigError(problems)

@@ -8,7 +8,7 @@ from test_config_scheduler import example
 
 from yaft import config
 from yaft.providers.aircraft import AircraftSource
-from yaft.providers.http import FetchError, Http, retry_after_seconds
+from yaft.providers.http import FetchError, Http, RateLimited, parse_quota, retry_after_seconds
 
 
 class FakeResponse:
@@ -88,3 +88,41 @@ def test_api_key_from_secrets_and_env(monkeypatch):
     assert config.parse(example(), {"aircraft": {"api_key": " abc "}}).secrets.aircraft_api_key == "abc"
     monkeypatch.setenv("YAFT_AIRCRAFT_API_KEY", "env")
     assert config.parse(example(), {"aircraft": {"api_key": "abc"}}).secrets.aircraft_api_key == "env"
+
+
+QUOTA = {"x-ratelimit-limit": "500, 500;w=86400", "x-ratelimit-remaining": "110", "x-ratelimit-reset": "10000"}
+
+
+def test_quota_headers_are_read():
+    q = parse_quota(QUOTA, now=1000.0)
+    assert (q.limit, q.remaining, q.reset_at) == (500, 110, 11000.0)
+    assert parse_quota({}) is None
+
+
+def test_requests_are_spread_over_the_rest_of_the_day():
+    plane = {"hex": "a1b2c3", "lat": 37.0, "lon": -80.0}
+    h = http_with(FakeResponse(data={"ac": [plane]}, headers=QUOTA), FakeResponse(data={"ac": []}, headers=QUOTA))
+    src = AircraftSource(h, "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}")
+    src.fetch(37, -80, 10, ttl=28)
+    # 100 usable requests (110 less the reserve) over 10,000 s: one every 100 s
+    assert 99 < src.pace_seconds() <= 100
+    planes, stale = src.fetch(37, -80, 10, ttl=28)  # within 100 s: served from the cache
+    assert len(planes) == 1 and not stale and len(h.session.calls) == 1
+
+
+def test_429_without_retry_after_waits_for_the_refill():
+    spent = dict(QUOTA, **{"x-ratelimit-remaining": "0"})
+    h = http_with(FakeResponse(429, headers=spent))
+    with pytest.raises(FetchError, match="429"):
+        h.get("https://api.adsb.lol/v2/point/1/2/3", ttl=0)
+    assert 9990 < h._backoff["api.adsb.lol"] - time.time() <= 10000
+    with pytest.raises(RateLimited):
+        h.get("https://api.adsb.lol/v2/point/1/2/3", ttl=0)
+
+
+def test_error_says_what_the_server_said():
+    r = FakeResponse(401)
+    r.text = "invalid api key"
+    h = http_with(r)
+    with pytest.raises(FetchError, match="HTTP 401.*invalid api key"):
+        h.get("https://api.adsb.lol/v2/point/1/2/3", ttl=0)

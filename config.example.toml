@@ -174,6 +174,10 @@ routes = true
 # latest check, so this sets how many requests yaft makes: 86400 / poll_interval
 # a day (2,880 at 30 s). adsb.lol allows 500 a day per IP without an API key,
 # 1,000 with a free key and 7,200 if you feed it; put the key in secrets.toml.
+# The allowance refills at 00:00 UTC. adsb.lol says in each answer how many
+# requests are left, and yaft spreads those over the rest of the day, so
+# without a key it checks about every 3 minutes, whatever this says, instead of
+# running out after a few hours and showing "(old data)" until the refill.
 # During quiet hours yaft makes no requests at all (see [config.quiet_hours]).
 poll_interval = 30
 
@@ -233,6 +237,32 @@ end = "07:00"
 # wakes it; it doesn't also change aerodrome. The map shows "awake until
 # HH:MM" meanwhile.
 wake_minutes = 15
+
+
+# -----------------------------------------------------------------------------
+#  [config.log]: where yaft writes its log
+#
+#  The log always goes to the console (the systemd journal on the Pi:
+#  journalctl -u yaft -f). With the http display driver, the last 1,000 lines
+#  can also be read in a browser at http://yaft.local:8080/log (add
+#  ?q=aircraft to see only lines that mention aircraft).
+# -----------------------------------------------------------------------------
+[config.log]
+
+# Also write the log to this file, relative to config.toml, e.g.
+# "logs/yaft.log". Leave it empty for no file. On the Pi the file is on the
+# SD card; at "info" it grows by only a few KB a day.
+file = ""
+
+# "info" records redraws and every failed request (with what the server said).
+# "debug" also records each successful request and how much of the adsb.lol
+# allowance is left. `yaft run -v` is the same as "debug".
+level = "info"
+
+# Start a new file at this size in KB, keeping `keep` old ones
+# (yaft.log.1, yaft.log.2, ...).
+max_kb = 1024
+keep = 3
 
 
 # -----------------------------------------------------------------------------

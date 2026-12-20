@@ -20,7 +20,7 @@ from .providers.aircraft import Aircraft, AircraftSource
 from .providers.airports import AirportDB
 from .providers.earthquake import USGS, find_trigger
 from .providers.geocode import geocode
-from .providers.http import Http
+from .providers.http import Http, RateLimited
 from .providers.metar import MetarSource
 from .providers.notam import FaaNotams
 from .providers.routes import Routes, infer_from_airport
@@ -149,6 +149,9 @@ class App:
             # the request count is set by `poll_interval` alone (adsb.lol meters it).
             ttl = max(5, self.cfg.config.aircraft.poll_interval - 2)
             return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm, ttl=ttl)
+        except RateLimited as e:
+            log.debug("aircraft: %s", e)
+            return [], True
         except Exception as e:  # noqa: BLE001
             log.warning("aircraft: %s", e)
             return [], True

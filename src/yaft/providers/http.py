@@ -24,6 +24,50 @@ class FetchError(Exception):
     pass
 
 
+class RateLimited(FetchError):
+    """Not asked at all: the host told us to wait (429) and the wait isn't over."""
+
+
+@dataclass
+class Quota:
+    """A host's request allowance, from its `x-ratelimit-*` headers (adsb.lol sends them)."""
+
+    limit: int
+    remaining: int
+    reset_at: float  # time.time() when the allowance refills
+
+    def seconds_to_reset(self, now: float | None = None) -> float:
+        return max(0.0, self.reset_at - (now or time.time()))
+
+
+def parse_quota(headers, now: float | None = None) -> Quota | None:
+    """Read `x-ratelimit-limit` ("500, 500;w=86400"), `-remaining` and `-reset` (seconds)."""
+    try:
+        remaining = int(str(headers.get("x-ratelimit-remaining")).strip())
+        reset = float(str(headers.get("x-ratelimit-reset")).strip())
+    except (TypeError, ValueError):
+        return None
+    try:
+        limit = int(str(headers.get("x-ratelimit-limit", "")).split(",")[0].split(";")[0].strip())
+    except ValueError:
+        limit = 0
+    return Quota(limit, max(0, remaining), (now or time.time()) + max(0.0, reset))
+
+
+def _snippet(r, n: int = 200) -> str:
+    text = (getattr(r, "text", "") or "").strip().replace("\n", " ")
+    return (text[:n] + "…") if len(text) > n else text
+
+
+def _duration(seconds: float) -> str:
+    seconds = int(seconds)
+    if seconds >= 3600:
+        return f"{seconds // 3600} h {seconds % 3600 // 60} min"
+    if seconds >= 60:
+        return f"{seconds // 60} min"
+    return f"{seconds} s"
+
+
 def retry_after_seconds(value: str | None, default: float = 300, cap: float = 6 * 3600) -> float:
     """Seconds to wait from a Retry-After header: a number of seconds or an HTTP date."""
     if value:
@@ -57,6 +101,7 @@ class Http:
         self.timeout = timeout
         self._cache: dict[str, Result] = {}
         self._backoff: dict[str, float] = {}  # host -> time.time() before which we don't ask again
+        self.quotas: dict[str, Quota] = {}  # host -> latest x-ratelimit-* reading
 
     @staticmethod
     def _key(method: str, url: str, params: Any, body: Any) -> str:
@@ -67,18 +112,34 @@ class Http:
         host = urlsplit(url).netloc
         until = self._backoff.get(host, 0)
         if time.time() < until:
-            raise FetchError(f"{method} {url}: rate limited, not asking again for {until - time.time():.0f} s")
+            raise RateLimited(f"{method} {url}: rate limited, not asking again for {_duration(until - time.time())}")
+        started = time.monotonic()
         try:
             r = self.session.request(method, url, params=params, json=json_body, data=form, headers=headers,
                                      timeout=timeout or self.timeout)
-            if r.status_code == 429:
-                wait = retry_after_seconds(r.headers.get("Retry-After"))
-                self._backoff[host] = time.time() + wait
-                raise FetchError(f"{method} {url}: 429 Too Many Requests; waiting {wait:.0f} s")
-            r.raise_for_status()
-            return r.text if as_text else r.json()
-        except (requests.RequestException, ValueError) as e:
-            raise FetchError(f"{method} {url}: {e}") from e
+        except requests.RequestException as e:
+            raise FetchError(f"{method} {url}: {type(e).__name__}: {e}") from e
+        took = time.monotonic() - started
+        quota = parse_quota(r.headers)
+        if quota:
+            self.quotas[host] = quota
+        quota_text = (f"; quota {quota.remaining}/{quota.limit or '?'} left, refills in "
+                      f"{_duration(quota.seconds_to_reset())}") if quota else ""
+        if r.status_code == 429:
+            fallback = quota.seconds_to_reset() if quota and quota.remaining == 0 else 300
+            wait = retry_after_seconds(r.headers.get("Retry-After"), default=max(60.0, fallback), cap=24 * 3600)
+            self._backoff[host] = time.time() + wait
+            raise FetchError(f"{method} {url}: 429 Too Many Requests (daily limit used up?){quota_text}; "
+                             f"waiting {_duration(wait)}. Server said: {_snippet(r)!r}")
+        if r.status_code >= 400:
+            raise FetchError(f"{method} {url}: HTTP {r.status_code}{quota_text}. Server said: {_snippet(r)!r}")
+        try:
+            data = r.text if as_text else r.json()
+        except ValueError as e:
+            raise FetchError(f"{method} {url}: HTTP {r.status_code} but not JSON ({e}). "
+                             f"Server said: {_snippet(r)!r}") from e
+        log.debug("%s %s: HTTP %s in %.1f s%s", method, url, r.status_code, took, quota_text)
+        return data
 
     def get(self, url: str, *, ttl: float, params=None, headers=None, fixture: str | None = None,
             as_text: bool = False, method: str = "GET", json_body=None, form=None, timeout=None) -> Result:
@@ -92,7 +153,9 @@ class Http:
                                  fixture=fixture, as_text=as_text, form=form, timeout=timeout)
         except FetchError as e:
             if cached:
-                log.warning("%s; using value from %.0f s ago", e, now - cached.fetched_at)
+                # A wait we already announced is only worth a debug line on each poll.
+                (log.debug if isinstance(e, RateLimited) else log.warning)(
+                    "%s; using value from %s ago", e, _duration(now - cached.fetched_at))
                 return Result(cached.data, cached.fetched_at, stale=True)
             raise
         res = Result(data, now)
