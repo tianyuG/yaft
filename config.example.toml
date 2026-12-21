@@ -169,15 +169,16 @@ url = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
 # gets that airport as its origin or destination, even without a route.
 routes = true
 
-# How often, in seconds, to check aircraft between redraws. This draws nothing
-# on screen. It is how emergency squawks are noticed quickly. Redraws reuse the
-# latest check, so this sets how many requests yaft makes: 86400 / poll_interval
-# a day (2,880 at 30 s). adsb.lol allows 500 a day per IP without an API key,
-# 1,000 with a free key and 7,200 if you feed it; put the key in secrets.toml.
-# The allowance refills at 00:00 UTC. adsb.lol says in each answer how many
-# requests are left, and yaft spreads those over the rest of the day, so
-# without a key it checks about every 3 minutes, whatever this says, instead of
-# running out after a few hours and showing "(old data)" until the refill.
+# The fewest seconds between two requests for aircraft. yaft asks once per
+# screen update: every `partial_interval` on the Inkplate (1,440 a day at 60 s),
+# otherwise every `refresh`. With `redraw_on_emergency` on it also asks in
+# between, every `poll_interval` (2,880 a day at 30 s).
+# adsb.lol allows 500 a day per IP without an API key, 1,000 with a free key and
+# 7,200 if you feed it; put the key in secrets.toml. The allowance refills at
+# 00:00 UTC. adsb.lol says in each answer how many requests are left, and yaft
+# spreads those over the rest of the day, so without a key it asks about every
+# 3 minutes, whatever this says, instead of running out after a few hours and
+# showing "(old data)" until the refill.
 # During quiet hours yaft makes no requests at all (see [config.quiet_hours]).
 poll_interval = 30
 
@@ -189,9 +190,12 @@ poll_interval = 30
 # count. This doesn't slow yaft down; `poll_interval` does.
 daily_limit = 0
 
-# When an aircraft starts squawking an emergency code (7500/7600/7700), redraw
-# early (still no sooner than `min_refresh` after the previous redraw).
-redraw_on_emergency = true
+# true = also check aircraft between screen updates, every `poll_interval`
+# seconds, and redraw early when one starts squawking an emergency code
+# (7500/7600/7700), though no sooner than `min_refresh` after the last redraw.
+# This can double the requests yaft makes. When false, an emergency aircraft is
+# still highlighted, from the next screen update on.
+redraw_on_emergency = false
 
 
 # -----------------------------------------------------------------------------
@@ -360,65 +364,11 @@ split_commercial = false
 
 
 # -----------------------------------------------------------------------------
-#  [theme]: colours and text sizes
+#  [theme]: text sizes and fonts
 #
-#  Each panel can only show certain colours:
-#    inkplate10_bw:    "black", "white"
-#    inkplate10_grey:  "black", "dark", "grey", "light", "white" (or grey0 … grey7)
-#  A colour that's commented out or missing uses the panel's own default; the
-#  values shown are the black-and-white defaults. Uncomment a line to change
-#  it.
+#  Colours aren't set here: they come from the panel's `profile`.
 # -----------------------------------------------------------------------------
 [theme]
-
-# Clock box (top right) normally.
-# clock_bg = "black"
-# clock_fg = "white"
-
-# Clock box while a Severe or Extreme alert is active.
-# clock_bg_severe = "white"
-# clock_fg_severe = "black"
-
-# Clock box while a Moderate or Minor alert is active.
-# clock_bg_moderate = "white"
-# clock_fg_moderate = "black"
-
-# Right-hand panel background and text.
-# panel_bg = "white"
-# panel_fg = "black"
-
-# Section headings in the panel (METAR, NOTAM).
-# heading_fg = "black"
-
-# The alert block under the clock.
-# alert_bg = "black"
-# alert_fg = "white"
-
-# Map background (a dark "radar scope" look by default).
-# map_bg = "black"
-
-# Map outlines: water, major roads, runways. In black and white they're told
-# apart by line style (dotted water, dashed roads) instead of colour.
-# map_water = "white"
-# map_roads = "white"
-# map_runways = "white"
-
-# Range rings, their distance labels and the compass ticks.
-# map_rings = "white"
-
-# Aircraft symbols and labels.
-# target_fg = "white"
-
-# Short labels (aircraft without a full label).
-# target_reduced_fg = "white"
-
-# Aircraft type chip (e.g. A321) in a full label.
-# chip_bg = "white"
-# chip_fg = "black"
-
-# Labels of aircraft squawking an emergency.
-# emergency_bg = "white"
-# emergency_fg = "black"
 
 # Text size (pixels) of aircraft labels on the map.
 datablock_font_size = 14
