@@ -87,9 +87,10 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
   aircraft inside it is drawn, and up to `max_aircraft` get a full datablock, with priority
   for those that haven't had one yet. Once everyone in range has had one, the map zooms out a
   step; after `max_radius` it starts over.
-- **Emergencies.** Between redraws, aircraft are checked every `poll_interval` seconds.
-  A 7500/7600/7700 squawk triggers an early redraw (still respecting `min_refresh`), and the
-  aircraft is always given a full datablock with an `EM` chip.
+- **Emergencies.** An aircraft squawking 7500/7600/7700 is always given a full datablock with
+  an `EM` chip. Set `redraw_on_emergency = true` to also check between screen updates, every
+  `poll_interval` seconds, and redraw early (still respecting `min_refresh`). It is off by
+  default because it can double the requests to adsb.lol.
 - **Earthquake override** (optional). When a strong recent quake is near an airport, the map
   switches to that airport for `override_minutes` and the alert box shows the magnitude,
   distance and USGS intensity.

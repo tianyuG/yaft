@@ -101,7 +101,8 @@ Edit `config.toml`. Every setting has a comment above it. The ones to look at fi
 
 Leave `profile = "inkplate10_bw"` and `driver = "http"`. If you have FAA credentials or an
 adsb.lol API key, put them in `secrets.toml`. Without a key adsb.lol allows 500 requests a
-day, and yaft makes 2,880 a day at the default `poll_interval = 30`.
+day. yaft asks once per screen update, 1,440 a day at the default `partial_interval = 60`, and
+slows down by itself to stay within the allowance.
 
 Check it, download the airport database and map outlines, and render a preview:
 

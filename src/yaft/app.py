@@ -146,8 +146,8 @@ class App:
 
     def _fetch_aircraft(self, stop: Stop) -> tuple[list[Aircraft], bool]:
         try:
-            # Polls, partial updates and redraws share one fetch per poll interval, so
-            # the request count is set by `poll_interval` alone (adsb.lol meters it).
+            # Emergency checks, partial updates and redraws share one fetch per poll
+            # interval, so requests are never closer together than that (adsb.lol meters them).
             ttl = max(5, self.cfg.config.aircraft.poll_interval - 2)
             return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm, ttl=ttl)
         except RateLimited as e:
@@ -365,9 +365,10 @@ class App:
                     continue
                 if self.scheduler.tick(now):
                     next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
-                if now >= next_poll:
+                # Off by default: these checks cost requests that the screen updates don't need.
+                if g.aircraft.redraw_on_emergency and now >= next_poll:
                     next_poll = now + g.aircraft.poll_interval
-                    if self.check_emergencies() and g.aircraft.redraw_on_emergency:
+                    if self.check_emergencies():
                         next_draw = min(next_draw, max(now, last_draw + d.min_refresh))
                 if self.usgs and now >= next_quake:
                     next_quake = now + 120
