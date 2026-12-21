@@ -1,6 +1,7 @@
 # local, human-edited files (copy from the *.example.toml files)
 /config.toml
 /secrets.toml
+/firmware/inkplate10/secrets.toml
 
 # caches and output
 /cache/
