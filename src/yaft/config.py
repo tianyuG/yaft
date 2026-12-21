@@ -268,13 +268,20 @@ def _build(cls, data: Any, where: str, problems: list[str]):
     return cls(**kwargs)
 
 
+FONTS_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
+
+
 def _resolve_font(value: str, base_dir: Path) -> tuple[str, bool]:
     """Make a font path absolute (relative paths are relative to the config file).
-    A ".ttc" collection may end in "#N" to pick its Nth font. Returns (path, exists)."""
+    A ".ttc" collection may end in "#N" to pick its Nth font. If the file isn't
+    there but one of the same name is in yaft's assets/fonts (say, a config.toml
+    copied from another computer), that one is used. Returns (path, exists)."""
     path, sep, index = value.rpartition("#") if "#" in value else (value, "", "")
     p = Path(path).expanduser()
     if not p.is_absolute():
         p = base_dir / p
+    if not p.is_file() and (FONTS_DIR / p.name).is_file():
+        p = FONTS_DIR / p.name
     return str(p) + (sep + index), p.is_file()
 
 
@@ -287,11 +294,13 @@ def _check_fonts(fonts: FontsConfig, base_dir: Path, warnings: list[str]):
                 path, ok = _resolve_font(value, base_dir)
                 setattr(family, style, path if ok else "")
                 if not ok:
-                    warnings.append(f"[theme.fonts.{fam}] `{style}` file {value!r} not found; using a fallback")
+                    warnings.append(f"[theme.fonts.{fam}] `{style}` file {value!r} not found at {path}; "
+                                    "using a fallback (restart yaft once it is there)")
     if fonts.glyph:
         path, ok = _resolve_font(fonts.glyph, base_dir)
         if not ok:
-            warnings.append(f"[theme.fonts] `glyph` file {fonts.glyph!r} not found; missing characters may show as boxes")
+            warnings.append(f"[theme.fonts] `glyph` file {fonts.glyph!r} not found at {path}; "
+                            "missing characters may show as boxes")
         fonts.glyph = path if ok else ""
 
 

@@ -207,3 +207,12 @@ def test_date_line_can_be_hidden():
     cfg.config.date_format = ""
     without = App(cfg, FixtureHttp(F), cache_dir=F / "cache", offline=True, clock=lambda: NOW).render_frame(NOW)
     assert with_date.tobytes() != without.tobytes()
+
+
+def test_font_path_from_another_computer_falls_back_to_assets_fonts(tmp_path):
+    from yaft.config import _resolve_font
+
+    path, ok = _resolve_font("/Users/someone/yaft/assets/fonts/IosevkaTerm-Bold.ttf", tmp_path)
+    assert ok and Path(path).parent.name == "fonts" and Path(path).name == "IosevkaTerm-Bold.ttf"
+    path, ok = _resolve_font("assets/fonts/Nope-Regular.ttf", tmp_path)
+    assert not ok and path == str(tmp_path / "assets/fonts/Nope-Regular.ttf")
