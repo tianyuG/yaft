@@ -202,3 +202,38 @@ yaft is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
   License 1.1 (`assets/fonts/OFL-Iosevka.txt`), not the Apache License.
 - Other data sources (adsb.lol, adsbdb, OurAirports, NWS, aviationweather.gov, FAA, USGS)
   have their own terms; check them before redistributing their data.
+  
+## 🤖 AI Disclaimer
+
+This project uses AI-assisted development tools.
+
+**Tools**
+
+- Claude Code (Anthropic) · `claude-opus-5.6` · Mixed
+
+### Contribution Profile
+
+```
+Phase                               Human│ AI
+─────────────────────────────────────────┼───────────────
+Requirements & Scope       85%   ████████│░░          15%
+Architecture & Design      50%      █████│░░░░░       50%
+Implementation             20%         ██│░░░░░░░░    80%
+Testing                    20%         ██│░░░░░░░░    80%
+Documentation              20%         ██│░░░░░░░░    80%
+```
+
+**Oversight**: Collaborative
+
+Human and AI co-author decisions; human reviews all output.
+
+### Process
+
+Combination of inline suggestions, conversational assistance, and agentic tasks. Human maintained editorial control throughout.
+
+### Accountability
+
+The human author(s) are solely responsible for the content, accuracy, and fitness-for-purpose of this project.
+
+---
+*Last updated: 2026-12-21 · Generated with [ai-disclaimer](https://github.com/j23n/ai-disclaimer)*
