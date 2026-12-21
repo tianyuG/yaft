@@ -24,3 +24,4 @@ assets/fonts/*
 
 # Inkplate firmware secrets
 firmware/**/secrets.h
+logs/

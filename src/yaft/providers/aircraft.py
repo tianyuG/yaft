@@ -3,11 +3,19 @@ adsb.fi, or a local readsb/dump1090/tar1090 receiver)."""
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from .. import geo
-from .http import Http
+from .http import Http, _duration
+
+log = logging.getLogger(__name__)
+
+# Requests kept back from the daily allowance, so a restart or a touch-pad press
+# near the end of the day still gets an answer.
+QUOTA_RESERVE = 10
 
 EMERGENCY_SQUAWKS = {"7500": "HIJACK", "7600": "RADIO", "7700": "EMERG"}
 _AIRLINE_CALLSIGN = re.compile(r"^[A-Z]{3}\d[0-9A-Z]{0,3}$")
@@ -98,17 +106,70 @@ def parse_readsb(data: dict) -> list[Aircraft]:
 
 
 class AircraftSource:
-    def __init__(self, http: Http, url_template: str, api_key: str = ""):
+    def __init__(self, http: Http, url_template: str, api_key: str = "", daily_limit: int = 0):
         self.http = http
         self.url = url_template
+        self.host = urlsplit(url_template).netloc
+        self.daily_limit = daily_limit  # shown when the feed doesn't state a limit; 0 = unknown
         # adsb.lol takes its key in `x-api-key`; other readsb feeds ignore the header.
         self.headers = {"x-api-key": api_key} if api_key else None
+        self._pace = 0.0  # last pacing interval logged
+        self._failing = False
+
+    def pace_seconds(self) -> float:
+        """Shortest gap between requests that keeps within the feed's daily allowance.
+
+        adsb.lol reports what is left (`x-ratelimit-remaining`) and when it refills
+        (`x-ratelimit-reset`), so the rest of the allowance is spread evenly over the
+        time to the refill instead of being spent in the first few hours of the day.
+        A local receiver sends no such headers and isn't paced."""
+        q = self.http.quotas.get(self.host)
+        if not q:
+            return 0.0
+        left = q.remaining - QUOTA_RESERVE
+        to_reset = q.seconds_to_reset()
+        return to_reset if left <= 0 else to_reset / left
+
+    def usage_text(self) -> str:
+        """adsb.lol requests used and the limit, e.g. "123/500", for the map's credit line.
+
+        Uses the feed's own numbers when it reports them (they cover everything on this
+        IP address). Otherwise it is yaft's own count since 00:00 UTC, with the limit left
+        out if neither the feed nor `daily_limit` gives one. Empty before the first
+        answer, and for any feed other than adsb.lol."""
+        if not f".{self.host}".endswith(".adsb.lol"):
+            return ""
+        q = self.http.quotas.get(self.host)
+        if q and q.limit:
+            used = max(0, q.limit - q.remaining) if q.seconds_to_reset() > 0 else 0  # 0: refilled since
+            return f"{used}/{q.limit}"
+        used = self.http.sent_today(self.host)
+        if used is None:
+            return ""
+        limit = self.http.limits.get(self.host) or self.daily_limit
+        return f"{used}/{limit}" if limit else str(used)
 
     def fetch(self, lat: float, lon: float, radius_nm: float, ttl: float = 10) -> tuple[list[Aircraft], bool]:
         """Aircraft within radius_nm of (lat, lon), nearest first. Returns (aircraft, stale)."""
+        pace = self.pace_seconds()
+        if pace > ttl and abs(pace - self._pace) > 0.2 * max(pace, self._pace):
+            q = self.http.quotas[self.host]
+            log.info("aircraft: %d of %d requests left until the allowance refills in %s; "
+                     "asking at most every %s to make them last", q.remaining, q.limit, _duration(q.seconds_to_reset()),
+                     _duration(pace))
+            self._pace = pace
         url = self.url.format(lat=f"{lat:.4f}", lon=f"{lon:.4f}", radius=int(min(250, radius_nm + 1)))
-        res = self.http.get(url, ttl=ttl, headers=self.headers, fixture="aircraft")
+        try:
+            res = self.http.get(url, ttl=max(ttl, pace), headers=self.headers, fixture="aircraft")
+        except Exception:
+            self._failing = True
+            raise
         planes = parse_readsb(res.data)
+        if res.stale:
+            self._failing = True
+        elif self._failing:
+            log.info("aircraft: feed is answering again (%d aircraft)", len(planes))
+            self._failing = False
         for a in planes:
             a.distance_nm = geo.distance_nm(lat, lon, a.lat, a.lon)
         planes = [a for a in planes if a.distance_nm <= radius_nm]

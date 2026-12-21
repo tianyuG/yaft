@@ -205,8 +205,9 @@ home Wi-Fi.
    https://github.com/SolderedElectronics/Inkplate-Board-Definitions-for-Arduino-IDE/raw/refs/heads/main/package_Inkplate_Boards_index.json
    ```
 
-3. In **Boards Manager**, search for `Inkplate Boards` and install it.
-4. In **Library Manager**, search for `Inkplate` and install the Inkplate library.
+3. In **Boards Manager**, search for `Inkplate Boards` and install it (tested with 4.0.0).
+4. In **Library Manager**, search for `InkplateLibrary` and install Soldered's Inkplate
+   library (tested with 11.2.3).
 5. Connect the Inkplate by USB-C and press its power button. A Mac needs no extra driver.
 6. In **Tools → Board → Inkplate Boards**, pick the board that matches the PCB colour:
    - blue PCB (the original e-radionica / Crowd Supply board): **e-radionica Inkplate 10**
@@ -231,9 +232,9 @@ step 6.
 3. The screen shows `yaft / connecting to Wi-Fi...` and then, within seconds, the current
    frame.
 
-If the first compile fails, the Inkplate library's function names may differ from what the
-sketch expects (it hasn't been compiled yet). The error names the line; the touch-pad reads
-(`readTouchpad`) are the likeliest place.
+The sketch compiles against InkplateLibrary 11.2.3 for both board entries. If a later
+library release renames something, the error names the line; the touch-pad reads
+(`padDown` near the top of the sketch) are the likeliest place.
 
 ## 7. Try the touch pads
 
@@ -241,9 +242,13 @@ The three pads on the front send:
 
 | Pad | Action |
 |---|---|
-| PAD1 | previous aerodrome |
-| PAD2 | redraw now |
-| PAD3 | next aerodrome |
+| 1 | previous aerodrome |
+| 2 | redraw now |
+| 3 | next aerodrome |
+
+The Inkplate library only offers the pads on the **e-radionica Inkplate 10** board entry.
+Built for **Soldered Inkplate 10**, the sketch leaves them out and the `curl` commands below
+are the way to switch aerodromes.
 
 The new frame appears within about 10 seconds. Which pad is physically where hasn't been
 checked: if the order feels wrong, swap the `PAD_PREVIOUS` / `PAD_REFRESH` / `PAD_NEXT`
@@ -264,7 +269,8 @@ curl -X POST --data next http://yaft.local:8080/command
 | Clock shows `--:--` | The Pi hasn't set its clock over the network yet. Check `timedatectl`. |
 | No NOTAM section | No FAA credentials in `secrets.toml`, or the airport has none |
 | Map has no water or roads | Run `prefetch` on the Mac and copy `cache/` across again |
-| Anything else | `journalctl -u yaft -f` on the Pi. To see the Inkplate's own log, open the Arduino IDE's Serial Monitor at 115200 baud. |
+| Map says "0 ac" and "(old data)" | The aircraft feed isn't answering. Open **http://yaft.local:8080/log?q=aircraft** on the Mac: each failed request is logged with the HTTP status and what the server said. A `429` means the adsb.lol daily allowance (500 without a key) is used up; it refills at 00:00 UTC. |
+| Anything else | **http://yaft.local:8080/log** (the last 1,000 log lines), or `journalctl -u yaft -f` on the Pi. For a log file that survives restarts, set `[config.log] file`. To see the Inkplate's own log, open the Arduino IDE's Serial Monitor at 115200 baud. |
 
 To change the config later, edit `~/yaft/config.toml` on the Pi (or on the Mac and copy it
 across), then run `sudo systemctl restart yaft`.

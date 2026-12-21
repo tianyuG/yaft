@@ -83,6 +83,16 @@ def test_emergency_and_alert_render(app):
     assert plain.getpixel((plain.width - 5, 5)) == COLOURS[t.clock_bg]
 
 
+def test_request_count_is_on_the_credit_line(app):
+    from PIL import ImageChops
+    data = app.gather(NOW)
+    plain = render(data, app.cfg)
+    data.map.feed_usage = "123/500"
+    size = plain.height  # the map is the square on the left
+    changed = ImageChops.difference(plain, render(data, app.cfg)).getbbox()
+    assert changed and changed[0] > size / 2 and changed[1] >= size - 20 and changed[2] <= size
+
+
 def test_clock_unsynced_shows_dashes(app):
     data = app.gather(None)
     assert data.panel.clock is None

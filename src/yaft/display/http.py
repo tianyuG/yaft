@@ -13,6 +13,9 @@ The screen polls `/frame.json` (a few bytes) and, when `id` changes, downloads
   GET  /frame.png    the same frame as a PNG, for checking in a browser
                      "quiet" is true while yaft sleeps through quiet hours; the screen
                      then polls less often (a touch pad still wakes yaft at once)
+  GET  /log          the most recent log lines as plain text, newest last, for reading
+                     in a browser on the home network. ?lines=N (default 300, at most
+                     1000) and ?q=text (only lines containing text, e.g. q=aircraft)
   POST /command      body "next", "previous" (change aerodrome), "refresh" (redraw now) or
                      "wake" (end the quiet-hours sleep). During that sleep any command wakes
                      yaft and does nothing else.
@@ -28,9 +31,11 @@ import logging
 import queue
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
+from .. import logs
 from ..render.palette import Palette
 from .base import Display
 
@@ -53,6 +58,22 @@ def encode(image: Image.Image, pal: Palette) -> tuple[str, bytes]:
         packed = bytes((levels[i] << 4) | levels[i + 1] for i in range(0, len(levels), 2))
         return "grey3", packed
     raise ValueError(f"the HTTP display doesn't support the {pal.name} palette")
+
+
+def log_text(query: dict[str, list[str]]) -> str:
+    """Body of GET /log: recent log lines, optionally filtered by `q`."""
+    try:
+        n = max(1, min(logs.RECENT_LINES, int(query.get("lines", ["300"])[0])))
+    except ValueError:
+        n = 300
+    lines = logs.recent.tail()
+    q = query.get("q", [""])[0].lower()
+    if q:
+        lines = [ln for ln in lines if q in ln.lower()]
+    lines = lines[-n:]
+    if not lines:
+        return "(no log lines yet" + (f" containing {q!r}" if q else "") + ")\n"
+    return "\n".join(lines) + "\n"
 
 
 class _Server(ThreadingHTTPServer):
@@ -95,8 +116,11 @@ class HttpDisplay(Display):
             def do_GET(self):
                 with display._lock:
                     meta, binary, png = dict(display._meta), display._bin, display._png
-                path = self.path.split("?")[0]
-                if path == "/frame.json":
+                parts = urlsplit(self.path)
+                path = parts.path
+                if path == "/log":
+                    self._send(log_text(parse_qs(parts.query)).encode(), "text/plain; charset=utf-8")
+                elif path == "/frame.json":
                     self._send(json.dumps(meta).encode(), "application/json")
                 elif path == "/frame.bin" and binary:
                     self._send(binary, "application/octet-stream")

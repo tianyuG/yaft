@@ -83,7 +83,17 @@ def cmd_prefetch(args) -> int:
 def cmd_run(args) -> int:
     from .display import make_display
 
+    from . import logs
+
     cfg = _load(args)
+    lg = cfg.config.log
+    log_file = args.log_file or lg.file
+    if log_file:
+        path = Path(log_file)
+        if not path.is_absolute():
+            path = cfg.base_dir / path
+        path = logs.add_file(path, "debug" if args.verbose else lg.level, lg.max_kb, lg.keep)
+        logging.info("logging to %s", path.resolve())
     for w in cfg.warnings:
         logging.warning(w)
     app = _live_app(cfg)
@@ -120,6 +130,7 @@ def main(argv=None) -> int:
     sp = sub.add_parser("run", help="run continuously, redrawing the display")
     common(sp)
     sp.add_argument("--display", choices=["png", "http"], help="override [config.display] driver")
+    sp.add_argument("--log-file", help="also write the log to this file (overrides [config.log] file)")
     sp.set_defaults(func=cmd_run)
 
     sp = sub.add_parser("render", help="render frame(s) to PNG and exit")
@@ -144,8 +155,9 @@ def main(argv=None) -> int:
     sp.set_defaults(func=cmd_record)
 
     args = p.parse_args(argv)
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    from . import logs
+
+    logs.setup(verbose=args.verbose)
     try:
         return args.func(args)
     except ConfigError as e:
