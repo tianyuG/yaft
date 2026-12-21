@@ -240,7 +240,7 @@ class App:
                 log.warning("metar: %s", e)
             if self.notams:
                 try:
-                    panel.notams = self.notams.fetch(icao)
+                    panel.notams = self.notams.fetch(icao, now_utc)
                     panel.notam_page = self.scheduler.next_notam_page(advance)
                 except Exception as e:  # noqa: BLE001
                     log.warning("notams: %s", e)
