@@ -60,20 +60,12 @@ _configured: dict[str, dict[str, str]] = {}
 _glyph: str = ""
 
 
-def _exists(spec: str) -> bool:
-    return Path(_split(spec)[0]).is_file()
-
-
 def configure(fonts_cfg) -> None:
-    """Use the fonts from a config.FontsConfig (paths already resolved). Called
-    for every frame: files that are missing are skipped, and picked up as soon
-    as they appear."""
+    """Use the fonts from a config.FontsConfig (paths already resolved)."""
     global _configured, _glyph
-    conf = {fam: {k: v for k, v in vars(getattr(fonts_cfg, fam)).items() if v and _exists(v)}
-            for fam in ("sans", "mono")}
-    glyph = fonts_cfg.glyph if fonts_cfg.glyph and _exists(fonts_cfg.glyph) else ""
-    if conf != _configured or glyph != _glyph:
-        _configured, _glyph = conf, glyph
+    conf = {fam: {k: v for k, v in vars(getattr(fonts_cfg, fam)).items() if v} for fam in ("sans", "mono")}
+    if conf != _configured or fonts_cfg.glyph != _glyph:
+        _configured, _glyph = conf, fonts_cfg.glyph
         font.cache_clear()
         _load.cache_clear()
 

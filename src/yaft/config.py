@@ -286,24 +286,22 @@ def _resolve_font(value: str, base_dir: Path) -> tuple[str, bool]:
 
 
 def _check_fonts(fonts: FontsConfig, base_dir: Path, warnings: list[str]):
-    # Missing files keep their path: render/fonts.py looks again at each frame,
-    # so a font copied in after yaft started is used without a restart.
     for fam in ("sans", "mono"):
         family = getattr(fonts, fam)
         for style in FONT_STYLES:
             value = getattr(family, style)
             if value:
                 path, ok = _resolve_font(value, base_dir)
-                setattr(family, style, path)
+                setattr(family, style, path if ok else "")
                 if not ok:
                     warnings.append(f"[theme.fonts.{fam}] `{style}` file {value!r} not found at {path}; "
-                                    "using a fallback until it is there")
+                                    "using a fallback (restart yaft once it is there)")
     if fonts.glyph:
         path, ok = _resolve_font(fonts.glyph, base_dir)
         if not ok:
             warnings.append(f"[theme.fonts] `glyph` file {fonts.glyph!r} not found at {path}; "
-                            "missing characters may show as boxes until it is there")
-        fonts.glyph = path
+                            "missing characters may show as boxes")
+        fonts.glyph = path if ok else ""
 
 
 def _choice(problems, where, key, value, allowed):
