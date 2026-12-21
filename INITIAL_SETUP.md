@@ -205,8 +205,9 @@ home Wi-Fi.
    https://github.com/SolderedElectronics/Inkplate-Board-Definitions-for-Arduino-IDE/raw/refs/heads/main/package_Inkplate_Boards_index.json
    ```
 
-3. In **Boards Manager**, search for `Inkplate Boards` and install it.
-4. In **Library Manager**, search for `Inkplate` and install the Inkplate library.
+3. In **Boards Manager**, search for `Inkplate Boards` and install it (tested with 4.0.0).
+4. In **Library Manager**, search for `InkplateLibrary` and install Soldered's Inkplate
+   library (tested with 11.2.3).
 5. Connect the Inkplate by USB-C and press its power button. A Mac needs no extra driver.
 6. In **Tools → Board → Inkplate Boards**, pick the board that matches the PCB colour:
    - blue PCB (the original e-radionica / Crowd Supply board): **e-radionica Inkplate 10**
@@ -231,9 +232,9 @@ step 6.
 3. The screen shows `yaft / connecting to Wi-Fi...` and then, within seconds, the current
    frame.
 
-If the first compile fails, the Inkplate library's function names may differ from what the
-sketch expects (it hasn't been compiled yet). The error names the line; the touch-pad reads
-(`readTouchpad`) are the likeliest place.
+The sketch compiles against InkplateLibrary 11.2.3 for both board entries. If a later
+library release renames something, the error names the line; the touch-pad reads
+(`padDown` near the top of the sketch) are the likeliest place.
 
 ## 7. Try the touch pads
 
@@ -241,9 +242,13 @@ The three pads on the front send:
 
 | Pad | Action |
 |---|---|
-| PAD1 | previous aerodrome |
-| PAD2 | redraw now |
-| PAD3 | next aerodrome |
+| 1 | previous aerodrome |
+| 2 | redraw now |
+| 3 | next aerodrome |
+
+The Inkplate library only offers the pads on the **e-radionica Inkplate 10** board entry.
+Built for **Soldered Inkplate 10**, the sketch leaves them out and the `curl` commands below
+are the way to switch aerodromes.
 
 The new frame appears within about 10 seconds. Which pad is physically where hasn't been
 checked: if the order feels wrong, swap the `PAD_PREVIOUS` / `PAD_REFRESH` / `PAD_NEXT`

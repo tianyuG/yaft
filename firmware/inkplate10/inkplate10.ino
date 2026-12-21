@@ -12,8 +12,8 @@
  *   "bw1"   1 bit per pixel, rows padded to whole bytes, MSB first, 1 = black
  *   "grey3" 4 bits per pixel, high nibble first, 0 = black ... 7 = white
  *
- * Touch pads (boards with the internal expander fitted) send commands to yaft:
- *   PAD1 = previous aerodrome, PAD2 = redraw now, PAD3 = next aerodrome.
+ * Touch pads (the original e-radionica Inkplate 10 only) send commands to yaft:
+ *   pad 1 = previous aerodrome, pad 2 = redraw now, pad 3 = next aerodrome.
  *   During quiet hours yaft shows "Quiet hour: press a key to wake up" and
  *   sets "quiet": true in frame.json; any pad then wakes yaft, and this sketch
  *   polls only every QUIET_POLL_MS meanwhile.
@@ -21,7 +21,8 @@
  *
  * Build with the Soldered Inkplate Arduino library and board package; pick the
  * board entry that matches your Inkplate 10 revision. Copy secrets.example.h
- * to secrets.h first.
+ * to secrets.h first. Tested against InkplateLibrary 11.2.3 with Inkplate Boards
+ * 4.0.0; the touch pad code also builds with the 10.x library (readTouchpad).
  */
 
 #include "Inkplate.h"
@@ -37,9 +38,10 @@ static const uint32_t FAST_POLL_MS = 500;       // poll quickly for a while afte
 static const uint32_t FAST_POLL_FOR_MS = 15000;
 static const uint32_t QUIET_POLL_MS = 60000;    // while yaft sleeps through quiet hours
 
-#define PAD_PREVIOUS PAD1
-#define PAD_REFRESH PAD2
-#define PAD_NEXT PAD3
+// Pad numbers, counted left to right.
+#define PAD_PREVIOUS 1
+#define PAD_REFRESH 2
+#define PAD_NEXT 3
 
 Inkplate display(INKPLATE_1BIT);
 
@@ -48,6 +50,24 @@ bool yaftQuiet = false;
 int partialsSinceFull = 0;
 uint8_t *frameBuf = nullptr;
 size_t frameCap = 0;
+
+// The touch pad API changed in InkplateLibrary 11: display.readTouchpad(PAD1..PAD3)
+// became display.touchpad.read(1..3), and the PAD* macros went away. Version 11
+// also offers the pads only for the e-radionica Inkplate 10 (ARDUINO_INKPLATE10);
+// the Soldered Inkplate 10 has none, so there the pads simply never fire.
+#if defined(PAD1)  // InkplateLibrary 10.x and older
+#define YAFT_HAS_TOUCHPADS 1
+static bool padDown(uint8_t pad) {
+    const uint8_t pins[3] = {PAD1, PAD2, PAD3};
+    return display.readTouchpad(pins[pad - 1]);
+}
+#elif defined(ARDUINO_INKPLATE10)  // InkplateLibrary 11+
+#define YAFT_HAS_TOUCHPADS 1
+static bool padDown(uint8_t pad) { return display.touchpad.read(pad); }
+#else
+#define YAFT_HAS_TOUCHPADS 0
+static bool padDown(uint8_t) { return false; }
+#endif
 
 // ---------------------------------------------------------------- tiny JSON helpers (flat object only)
 
@@ -111,13 +131,14 @@ static bool sendCommand(const char *cmd) {
 
 // Returns the command for a pad that was just touched (released -> touched), or nullptr.
 static const char *touchedCommand() {
+    if (!YAFT_HAS_TOUCHPADS) return nullptr;
     static bool wasDown[3] = {false, false, false};
     static uint32_t lastFire = 0;
     const uint8_t pads[3] = {PAD_PREVIOUS, PAD_REFRESH, PAD_NEXT};
     const char *cmds[3] = {"previous", "refresh", "next"};
     const char *fired = nullptr;
     for (int i = 0; i < 3; i++) {
-        bool down = display.readTouchpad(pads[i]);
+        bool down = padDown(pads[i]);
         if (down && !wasDown[i] && millis() - lastFire > 400) {  // 400 ms debounce
             fired = cmds[i];
             lastFire = millis();
