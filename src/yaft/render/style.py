@@ -1,21 +1,19 @@
-"""Theme colours resolved for one panel, plus a size scale."""
+"""One panel's colours and the theme's text sizes, plus a size scale."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 
 from ..config import Theme
 from .palette import Palette
 
 
 class Colours:
-    """Theme field name -> RGB tuple, e.g. `c.map_bg`."""
+    """Part of the screen -> RGB tuple, e.g. `c.map_bg`."""
 
-    def __init__(self, theme: Theme, pal: Palette):
-        for f in fields(Theme):
-            v = getattr(theme, f.name)
-            if isinstance(v, str):
-                setattr(self, f.name, pal.rgb(v))
+    def __init__(self, pal: Palette):
+        for role, colour in pal.roles.items():
+            setattr(self, role, pal.rgb(colour))
 
 
 @dataclass
@@ -30,7 +28,7 @@ class Style:
 
     @classmethod
     def build(cls, theme: Theme, pal: Palette, k: float) -> "Style":
-        return cls(pal, Colours(theme, pal), k, theme.datablock_font_size, theme.compass_ticks,
+        return cls(pal, Colours(pal), k, theme.datablock_font_size, theme.compass_ticks,
                    theme.datablock_line_spacing, theme.panel_mono_line_spacing)
 
     def s(self, v: float) -> int:

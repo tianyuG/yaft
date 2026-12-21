@@ -30,12 +30,11 @@ def test_problems_are_all_reported():
     raw = example()
     raw["config"]["facing"] = "UP"
     raw["aerodromes"]["watch"][0]["refresh"] = 60
-    raw["theme"]["clock_fg"] = "purple"
     raw["theme"]["bogus"] = 1
     with pytest.raises(ConfigError) as e:
         config.parse(raw)
     text = str(e.value)
-    assert "facing" in text and "refresh" in text and "purple" in text and "bogus" in text
+    assert "facing" in text and "refresh" in text and "bogus" in text
 
 
 def test_refresh_must_be_shorter_than_duration():
@@ -43,14 +42,6 @@ def test_refresh_must_be_shorter_than_duration():
     raw["aerodromes"]["watch"][0]["duration"] = 200
     with pytest.raises(ConfigError, match="shorter than `duration`"):
         config.parse(raw)
-
-
-def test_low_contrast_warns():
-    raw = example()
-    raw["config"]["display"].update(profile="inkplate10_grey", driver="png")
-    raw["theme"]["panel_fg"] = "light"
-    c = config.parse(raw)
-    assert any("panel_fg" in w for w in c.warnings)
 
 
 def test_secrets_from_file():
@@ -83,17 +74,12 @@ def test_scheduler_rotation_override_and_notams():
     assert s.next_notam_page() == 2
 
 
-def test_theme_colours_checked_against_panel_palette():
+def test_removed_theme_colours_are_ignored_with_a_warning():
     raw = example()
-    raw["config"]["display"]["profile"] = "inkplate10_bw"
-    raw["theme"]["alert_bg"] = "red"
-    with pytest.raises(ConfigError, match="can't show"):
-        config.parse(raw)  # black and white only
-    raw["config"]["display"].update(profile="inkplate10_grey", driver="png")
-    del raw["theme"]
-    raw["theme"] = {"map_bg": "grey3"}
+    raw["theme"].update(clock_fg="purple", map_bg="white", datablock_font_size=16)
     c = config.parse(raw)
-    assert c.theme.map_bg == "grey3" and c.theme.clock_bg == "black"  # rest from the panel defaults
+    assert any("`clock_fg`, `map_bg` no longer used" in w for w in c.warnings)
+    assert c.theme.datablock_font_size == 16  # the rest of [theme] still counts
 
 
 def test_default_profile_is_inkplate10_bw():

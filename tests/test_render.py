@@ -76,11 +76,11 @@ def test_emergency_and_alert_render(app):
     data.panel.alert_level = "severe"
     img = render(data, app.cfg)
     # the clock box (top right) switches to the severe colours
-    t = app.cfg.theme
-    assert t.clock_bg_severe != t.clock_bg
-    assert img.getpixel((img.width - 5, 5)) == COLOURS[t.clock_bg_severe]
+    roles = BW.roles
+    assert roles["clock_bg_severe"] != roles["clock_bg"]
+    assert img.getpixel((img.width - 5, 5)) == COLOURS[roles["clock_bg_severe"]]
     plain = render(app.gather(NOW), app.cfg)
-    assert plain.getpixel((plain.width - 5, 5)) == COLOURS[t.clock_bg]
+    assert plain.getpixel((plain.width - 5, 5)) == COLOURS[roles["clock_bg"]]
 
 
 def test_request_count_is_on_the_credit_line(app):

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .quiet import parse_hhmm
-from .render.palette import PROFILES, Profile
+from .render.palette import BW, PROFILES, Profile
 
 FACINGS = {"N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315}
 SEVERITIES = ["Minor", "Moderate", "Severe", "Extreme"]
@@ -159,28 +159,6 @@ class FontsConfig:
 
 @dataclass
 class Theme:
-    clock_bg: str = ""
-    clock_fg: str = ""
-    clock_bg_severe: str = ""
-    clock_fg_severe: str = ""
-    clock_bg_moderate: str = ""
-    clock_fg_moderate: str = ""
-    panel_bg: str = ""
-    panel_fg: str = ""
-    heading_fg: str = ""
-    alert_bg: str = ""
-    alert_fg: str = ""
-    map_bg: str = ""
-    map_water: str = ""
-    map_roads: str = ""
-    map_runways: str = ""
-    map_rings: str = ""
-    target_fg: str = ""
-    target_reduced_fg: str = ""
-    chip_bg: str = ""
-    chip_fg: str = ""
-    emergency_bg: str = ""
-    emergency_fg: str = ""
     datablock_font_size: int = 14
     datablock_line_spacing: int = -2
     panel_mono_line_spacing: int = -2
@@ -370,7 +348,15 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
             a.atc.append(_build(AtcSource, src, f"{where} atc #{j + 1}", problems))
         aerodromes.watch.append(a)
 
-    theme = _build(Theme, raw.get("theme"), "theme", problems)
+    theme_raw = raw.get("theme")
+    if isinstance(theme_raw, dict):
+        old = [k for k in theme_raw if k in BW.roles]
+        if old:
+            # Colours now come from the panel alone; don't refuse an older config over it.
+            theme_raw = {k: v for k, v in theme_raw.items() if k not in old}
+            warnings.append(f"[theme] {', '.join(f'`{k}`' for k in old)} no longer used: colours now come from the "
+                            "panel's profile; you can delete " + ("it" if len(old) == 1 else "them"))
+    theme = _build(Theme, theme_raw, "theme", problems)
 
     # ---- value checks
     g = general
@@ -468,35 +454,9 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     if aerodromes.show_home_airspace:
         _check_stop(aerodromes.home, "aerodromes.home", d.min_refresh, problems)
 
-    pal = profile.palette
-    colour_fields = [f.name for f in fields(Theme) if isinstance(getattr(Theme(), f.name), str)]
-    for name in colour_fields:
-        value = getattr(theme, name)
-        if not value:
-            setattr(theme, name, pal.default_theme[name])
-        elif value not in pal.colours:
-            simple = [c for c in pal.colours if not c[-1].isdigit()]
-            problems.append(f"[theme] `{name}` is {value!r}, which the {profile.name} panel can't show; "
-                            f"use one of {', '.join(map(repr, simple))}"
-                            + (f" (or grey0-grey{pal.levels - 1})" if pal.levels > 2 else "")
-                            + ", or delete the line to use the panel's default")
     if theme.datablock_font_size < 8:
         problems.append("[theme] `datablock_font_size` must be at least 8")
     _check_fonts(theme.fonts, base_dir, warnings)
-    if not problems:
-        pairs = [
-            ("clock_fg", "clock_bg"), ("clock_fg_severe", "clock_bg_severe"),
-            ("clock_fg_moderate", "clock_bg_moderate"), ("panel_fg", "panel_bg"),
-            ("heading_fg", "panel_bg"), ("alert_fg", "alert_bg"), ("target_fg", "map_bg"),
-            ("target_reduced_fg", "map_bg"), ("chip_fg", "chip_bg"), ("emergency_fg", "emergency_bg"),
-            ("map_rings", "map_bg"),
-        ]
-        for fg, bg in pairs:
-            cf, cb = getattr(theme, fg), getattr(theme, bg)
-            if pal.rgb(cf) == pal.rgb(cb):
-                problems.append(f"[theme] `{fg}` and `{bg}` are both {cf!r}, so the text would be invisible")
-            elif pal.contrast_ratio(cf, cb) < 2.5:
-                warnings.append(f"[theme] {cf} `{fg}` on {cb} `{bg}` may be hard to read on e-paper")
 
     # ---- secrets
     s = (raw_secrets or {}).get("faa_notam") or {}

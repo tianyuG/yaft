@@ -364,65 +364,11 @@ split_commercial = false
 
 
 # -----------------------------------------------------------------------------
-#  [theme]: colours and text sizes
+#  [theme]: text sizes and fonts
 #
-#  Each panel can only show certain colours:
-#    inkplate10_bw:    "black", "white"
-#    inkplate10_grey:  "black", "dark", "grey", "light", "white" (or grey0 … grey7)
-#  A colour that's commented out or missing uses the panel's own default; the
-#  values shown are the black-and-white defaults. Uncomment a line to change
-#  it.
+#  Colours aren't set here: they come from the panel's `profile`.
 # -----------------------------------------------------------------------------
 [theme]
-
-# Clock box (top right) normally.
-# clock_bg = "black"
-# clock_fg = "white"
-
-# Clock box while a Severe or Extreme alert is active.
-# clock_bg_severe = "white"
-# clock_fg_severe = "black"
-
-# Clock box while a Moderate or Minor alert is active.
-# clock_bg_moderate = "white"
-# clock_fg_moderate = "black"
-
-# Right-hand panel background and text.
-# panel_bg = "white"
-# panel_fg = "black"
-
-# Section headings in the panel (METAR, NOTAM).
-# heading_fg = "black"
-
-# The alert block under the clock.
-# alert_bg = "black"
-# alert_fg = "white"
-
-# Map background (a dark "radar scope" look by default).
-# map_bg = "black"
-
-# Map outlines: water, major roads, runways. In black and white they're told
-# apart by line style (dotted water, dashed roads) instead of colour.
-# map_water = "white"
-# map_roads = "white"
-# map_runways = "white"
-
-# Range rings, their distance labels and the compass ticks.
-# map_rings = "white"
-
-# Aircraft symbols and labels.
-# target_fg = "white"
-
-# Short labels (aircraft without a full label).
-# target_reduced_fg = "white"
-
-# Aircraft type chip (e.g. A321) in a full label.
-# chip_bg = "white"
-# chip_fg = "black"
-
-# Labels of aircraft squawking an emergency.
-# emergency_bg = "white"
-# emergency_fg = "black"
 
 # Text size (pixels) of aircraft labels on the map.
 datablock_font_size = 14
