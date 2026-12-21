@@ -52,7 +52,10 @@ def test_metar_fixture_and_decode():
 
 
 def test_notams_filter_future():
-    n = FaaNotams(FixtureHttp(F), "https://x", "id", "secret").fetch("KROA")
+    # At the fixtures' recorded time, so the result doesn't change as the real date passes
+    # SAMPLE/002's end (2026-12-20).
+    now = dt.datetime.fromisoformat(json.loads((F / "meta.json").read_text())["now"])
+    n = FaaNotams(FixtureHttp(F), "https://x", "id", "secret").fetch("KROA", now)
     assert [x.number for x in n] == ["SAMPLE/001", "SAMPLE/002", "SAMPLE/003"]
 
 

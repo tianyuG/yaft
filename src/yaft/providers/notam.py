@@ -35,12 +35,13 @@ class FaaNotams:
         self.url = url
         self.headers = {"client_id": client_id, "client_secret": client_secret}
 
-    def fetch(self, icao: str) -> list[Notam]:
+    def fetch(self, icao: str, now: dt.datetime | None = None) -> list[Notam]:
+        """NOTAMs in effect at `now` (default: the current time)."""
         res = self.http.get(self.url, ttl=1800, headers=self.headers, fixture=f"notams_{icao}",
                             params={"icaoLocation": icao, "pageSize": 100, "sortBy": "effectiveStartDate",
                                     "sortOrder": "Desc"})
         out = []
-        now = dt.datetime.now(dt.timezone.utc)
+        now = now or dt.datetime.now(dt.timezone.utc)
         for item in res.data.get("items", []):
             n = item.get("properties", {}).get("coreNOTAMData", {}).get("notam", {})
             text = (n.get("text") or n.get("icaoMessage") or "").strip()
