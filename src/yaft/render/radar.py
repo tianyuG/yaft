@@ -210,10 +210,14 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
     box_w = max([bold.getlength(data.corner_label)] + [tiny.getlength(t) for t in status]) + 2 * pad
     box_h = label_h + len(status) * tiny_h + st.s(6)
     box = (0, size - box_h, box_w, size)
+    # credit line (bottom right), with the adsb.lol request count; also drawn last
+    credit = "© OpenStreetMap contributors · adsb.lol" + (f" {data.feed_usage}" if data.feed_usage else "")
+    credit_x = size - st.s(4) - tiny.getlength(credit)
+    credit_box = (credit_x - st.s(3), size - st.s(16), size, size)
 
     # ---- aircraft symbols and heading vectors
     placed: list[tuple[float, float, float, float]] = []
-    reserved = [(box[0], box[1] - st.s(2), box[2] + st.s(2), box[3])]
+    reserved = [(box[0], box[1] - st.s(2), box[2] + st.s(2), box[3]), credit_box]
     targets = []
     for ac in data.aircraft:
         x, y = proj.project(ac.lat, ac.lon)
@@ -274,6 +278,6 @@ def render_map(data: MapData, st: Style, size: int) -> Image.Image:
         fill = stale_col if (i == 0 and data.stale) else c.map_rings
         fonts.text(d, (pad, y), t, font=tiny, fill=fill)
         y += tiny_h
-    credit = "© OpenStreetMap contributors · adsb.lol"
-    fonts.text(d, (size - st.s(4) - tiny.getlength(credit), size - st.s(15)), credit, font=tiny, fill=c.map_rings)
+    d.rectangle(credit_box, fill=c.map_bg)  # map lines would make the small digits unreadable
+    fonts.text(d, (credit_x, size - st.s(15)), credit, font=tiny, fill=c.map_rings)
     return img

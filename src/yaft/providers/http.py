@@ -40,18 +40,22 @@ class Quota:
         return max(0.0, self.reset_at - (now or time.time()))
 
 
+def parse_limit(headers) -> int:
+    """The allowance in `x-ratelimit-limit` ("500, 500;w=86400"), or 0 if it isn't stated."""
+    try:
+        return max(0, int(str(headers.get("x-ratelimit-limit", "")).split(",")[0].split(";")[0].strip()))
+    except ValueError:
+        return 0
+
+
 def parse_quota(headers, now: float | None = None) -> Quota | None:
-    """Read `x-ratelimit-limit` ("500, 500;w=86400"), `-remaining` and `-reset` (seconds)."""
+    """Read `x-ratelimit-limit`, `-remaining` and `-reset` (seconds)."""
     try:
         remaining = int(str(headers.get("x-ratelimit-remaining")).strip())
         reset = float(str(headers.get("x-ratelimit-reset")).strip())
     except (TypeError, ValueError):
         return None
-    try:
-        limit = int(str(headers.get("x-ratelimit-limit", "")).split(",")[0].split(";")[0].strip())
-    except ValueError:
-        limit = 0
-    return Quota(limit, max(0, remaining), (now or time.time()) + max(0.0, reset))
+    return Quota(parse_limit(headers), max(0, remaining), (now or time.time()) + max(0.0, reset))
 
 
 def _snippet(r, n: int = 200) -> str:
@@ -102,6 +106,16 @@ class Http:
         self._cache: dict[str, Result] = {}
         self._backoff: dict[str, float] = {}  # host -> time.time() before which we don't ask again
         self.quotas: dict[str, Quota] = {}  # host -> latest x-ratelimit-* reading
+        self.limits: dict[str, int] = {}  # host -> latest limit stated, even without a remaining count
+        self._sent: dict[str, tuple[int, int]] = {}  # host -> (UTC day, requests answered that day)
+
+    def sent_today(self, host: str) -> int | None:
+        """Requests `host` has answered since 00:00 UTC or since yaft started, whichever
+        is later. None if it hasn't answered any since yaft started."""
+        if host not in self._sent:
+            return None
+        day, n = self._sent[host]
+        return n if day == int(time.time() // 86400) else 0
 
     @staticmethod
     def _key(method: str, url: str, params: Any, body: Any) -> str:
@@ -120,6 +134,9 @@ class Http:
         except requests.RequestException as e:
             raise FetchError(f"{method} {url}: {type(e).__name__}: {e}") from e
         took = time.monotonic() - started
+        self._sent[host] = (int(time.time() // 86400), (self.sent_today(host) or 0) + 1)
+        if limit := parse_limit(r.headers):
+            self.limits[host] = limit
         quota = parse_quota(r.headers)
         if quota:
             self.quotas[host] = quota

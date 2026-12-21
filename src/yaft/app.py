@@ -63,7 +63,8 @@ class App:
         if self.airports.runways_csv is None:
             log.warning("no runway data in %s/ourairports; the RUNWAYS section is hidden until "
                         "`python -m yaft prefetch` downloads it", self.cache_dir)
-        self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key)
+        self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key,
+                                       g.aircraft.daily_limit)
         self.routes = Routes(http) if g.aircraft.routes else None
         self.weather = NWS(http, *self.home)
         self.metar = MetarSource(http)
@@ -196,6 +197,7 @@ class App:
             corner_label="HOME" if stop.kind == "home" else stop.airport.code_pair,
             as_of=now_utc, stale=stale, is_home=stop.kind == "home",
             epicenter=(stop.note.lat, stop.note.lon) if stop.kind == "earthquake" else None,
+            feed_usage=self.aircraft.usage_text(),
         )
         if self.quiet_end() and self.awake_until:
             map_data.note = f"awake until {min(self.awake_until, self.quiet_end()):%H:%M}"

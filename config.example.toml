@@ -181,6 +181,14 @@ routes = true
 # During quiet hours yaft makes no requests at all (see [config.quiet_hours]).
 poll_interval = 30
 
+# The bottom right of the map shows the adsb.lol requests used and the limit,
+# e.g. "adsb.lol 123/500". Both come from adsb.lol's answers when it states them,
+# so a new limit shows up by itself. If it states neither (it may not with an API
+# key), yaft counts its own requests since 00:00 UTC, starting again from 0 when
+# it restarts, and shows this number as the limit. 0 = unknown: show only the
+# count. This doesn't slow yaft down; `poll_interval` does.
+daily_limit = 0
+
 # When an aircraft starts squawking an emergency code (7500/7600/7700), redraw
 # early (still no sooner than `min_refresh` after the previous redraw).
 redraw_on_emergency = true

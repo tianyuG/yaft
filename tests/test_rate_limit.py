@@ -99,6 +99,56 @@ def test_quota_headers_are_read():
     assert parse_quota({}) is None
 
 
+ADSB_LOL = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
+
+
+def usage_after(*headers, url=ADSB_LOL, **kw):
+    src = AircraftSource(http_with(*(FakeResponse(headers=h) for h in headers)), url, **kw)
+    for _ in headers:
+        src.http.get(f"https://{src.host}/", ttl=0)
+    return src.usage_text()
+
+
+def test_usage_comes_from_the_feed():
+    assert usage_after() == ""  # nothing asked yet
+    assert usage_after(QUOTA) == "390/500"
+    assert usage_after(QUOTA, daily_limit=1000) == "390/500"  # what the feed says wins
+    bigger = {"x-ratelimit-limit": "7200, 7200;w=86400", "x-ratelimit-remaining": "7199", "x-ratelimit-reset": "9"}
+    assert usage_after(QUOTA, bigger) == "1/7200"
+
+
+def test_usage_without_a_reported_quota_is_our_own_count():
+    assert usage_after({}, {}) == "2"
+    assert usage_after({}, {}, daily_limit=1000) == "2/1000"
+    assert usage_after({}, {"x-ratelimit-limit": "2000"}, daily_limit=1000) == "2/2000"  # limit but no remaining
+    assert usage_after({}, url="http://receiver.local/data/aircraft.json") == ""
+
+
+def test_usage_restarts_when_the_allowance_refills(monkeypatch):
+    now = 20000 * 86400 - 60.0  # a minute before 00:00 UTC
+    monkeypatch.setattr(time, "time", lambda: now)
+    reported = AircraftSource(http_with(FakeResponse(headers=dict(QUOTA, **{"x-ratelimit-reset": "60"}))), ADSB_LOL)
+    counted = AircraftSource(http_with(FakeResponse(), FakeResponse()), ADSB_LOL)
+    for src in (reported, counted):
+        src.http.get("https://api.adsb.lol/", ttl=0)
+    assert (reported.usage_text(), counted.usage_text()) == ("390/500", "1")
+    now += 120
+    assert (reported.usage_text(), counted.usage_text()) == ("0/500", "0")
+    counted.http.get("https://api.adsb.lol/", ttl=0)
+    assert counted.usage_text() == "1"
+
+
+def test_daily_limit_config():
+    keyed = {"aircraft": {"api_key": "abc"}}
+    for limit, warns in ((0, True), (1000, True), (7200, False)):
+        d = example()
+        d["config"]["aircraft"].update(poll_interval=30, daily_limit=limit)
+        assert any("requests a day" in w for w in config.parse(d, keyed).warnings) == warns
+    d["config"]["aircraft"]["daily_limit"] = -1
+    with pytest.raises(config.ConfigError, match="daily_limit"):
+        config.parse(d)
+
+
 def test_requests_are_spread_over_the_rest_of_the_day():
     plane = {"hex": "a1b2c3", "lat": 37.0, "lon": -80.0}
     h = http_with(FakeResponse(data={"ac": [plane]}, headers=QUOTA), FakeResponse(data={"ac": []}, headers=QUOTA))

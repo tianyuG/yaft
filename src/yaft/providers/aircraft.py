@@ -106,10 +106,11 @@ def parse_readsb(data: dict) -> list[Aircraft]:
 
 
 class AircraftSource:
-    def __init__(self, http: Http, url_template: str, api_key: str = ""):
+    def __init__(self, http: Http, url_template: str, api_key: str = "", daily_limit: int = 0):
         self.http = http
         self.url = url_template
         self.host = urlsplit(url_template).netloc
+        self.daily_limit = daily_limit  # shown when the feed doesn't state a limit; 0 = unknown
         # adsb.lol takes its key in `x-api-key`; other readsb feeds ignore the header.
         self.headers = {"x-api-key": api_key} if api_key else None
         self._pace = 0.0  # last pacing interval logged
@@ -128,6 +129,25 @@ class AircraftSource:
         left = q.remaining - QUOTA_RESERVE
         to_reset = q.seconds_to_reset()
         return to_reset if left <= 0 else to_reset / left
+
+    def usage_text(self) -> str:
+        """adsb.lol requests used and the limit, e.g. "123/500", for the map's credit line.
+
+        Uses the feed's own numbers when it reports them (they cover everything on this
+        IP address). Otherwise it is yaft's own count since 00:00 UTC, with the limit left
+        out if neither the feed nor `daily_limit` gives one. Empty before the first
+        answer, and for any feed other than adsb.lol."""
+        if not f".{self.host}".endswith(".adsb.lol"):
+            return ""
+        q = self.http.quotas.get(self.host)
+        if q and q.limit:
+            used = max(0, q.limit - q.remaining) if q.seconds_to_reset() > 0 else 0  # 0: refilled since
+            return f"{used}/{q.limit}"
+        used = self.http.sent_today(self.host)
+        if used is None:
+            return ""
+        limit = self.http.limits.get(self.host) or self.daily_limit
+        return f"{used}/{limit}" if limit else str(used)
 
     def fetch(self, lat: float, lon: float, radius_nm: float, ttl: float = 10) -> tuple[list[Aircraft], bool]:
         """Aircraft within radius_nm of (lat, lon), nearest first. Returns (aircraft, stale)."""

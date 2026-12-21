@@ -42,6 +42,7 @@ class AircraftConfig:
     url: str = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
     routes: bool = True
     poll_interval: int = 30
+    daily_limit: int = 0  # requests a day, for when the feed doesn't state its limit; 0 = unknown
     redraw_on_emergency: bool = True
 
 
@@ -406,6 +407,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     _choice(problems, "config.aircraft", "source", a.source, ["readsb"])
     if a.poll_interval < 5:
         problems.append("[config.aircraft] `poll_interval` must be at least 5 seconds")
+    if a.daily_limit < 0:
+        problems.append("[config.aircraft] `daily_limit` can't be negative (0 = unknown)")
 
     lg = g.log
     lg.level = lg.level.lower()
@@ -499,10 +502,12 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     # Without a key adsb.lol reports its quota, and yaft paces itself to fit (see
     # AircraftSource.pace_seconds). Keyed requests may come without that report.
     per_day = 86400 / a.poll_interval if a.poll_interval > 0 else 0
-    if "api.adsb.lol" in a.url and secrets.aircraft_api_key and per_day > 1000:
+    if "api.adsb.lol" in a.url and secrets.aircraft_api_key and per_day > (a.daily_limit or 1000):
+        allows = (f"`daily_limit` is {a.daily_limit:,}. Use {-(-86400 // a.daily_limit)} or more" if a.daily_limit else
+                  "a free adsb.lol key allows 1,000 (feeders 7,200). Use 90 or more, or set `daily_limit` "
+                  "if your key allows more")
         warnings.append(
-            f"[config.aircraft] `poll_interval` = {a.poll_interval} s is {per_day:.0f} requests a day; a free "
-            "adsb.lol key allows 1,000 (feeders 7,200). Use 90 or more unless you feed adsb.lol")
+            f"[config.aircraft] `poll_interval` = {a.poll_interval} s is {per_day:.0f} requests a day; {allows}")
 
     if problems:
         raise ConfigError(problems)

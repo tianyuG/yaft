@@ -28,6 +28,7 @@ class MapData:
     is_home: bool = False
     epicenter: tuple[float, float] | None = None
     note: str = ""  # shown after the timestamp, e.g. "quiet until 07:00"
+    feed_usage: str = ""  # adsb.lol requests used/limit, e.g. "123/500"; shown after the credit
 
 
 @dataclass
