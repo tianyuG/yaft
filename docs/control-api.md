@@ -21,7 +21,7 @@ looking; ymas decides which audio feed matches.
 
 | Today | Where |
 | --- | --- |
-| One `ThreadingHTTPServer` (stdlib) on `http_bind:http_port` (default `0.0.0.0:8080`) serves `/frame.json`, `/frame.bin`, `/frame.png` and `POST /command` | `src/yaft/display/http.py` |
+| One `ThreadingHTTPServer` (stdlib) on `http_bind:http_port` (default `0.0.0.0:8080`) serves `/frame.json`, `/frame.bin`, `/frame.png`, `/log` and `POST /command` | `src/yaft/display/http.py` |
 | HTTP handler threads never touch app state: `POST /command` puts a string on `App.commands` (a `queue.Queue`) | `display/http.py`, `app.py` |
 | The main loop wakes every 0.5 s, drains the queue, then decides when to redraw. Manual commands redraw after at least 10 s on `inkplate10_bw` (`manual_floor`) | `App.run` |
 | What is on screen is a `Stop` (`aerodrome`, `home`, `earthquake`). The `Scheduler` rotates through configured stops and has one *override* slot with an expiry, used by earthquakes | `scheduler.py` |

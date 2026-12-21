@@ -20,7 +20,7 @@ from .providers.aircraft import Aircraft, AircraftSource
 from .providers.airports import AirportDB
 from .providers.earthquake import USGS, find_trigger
 from .providers.geocode import geocode
-from .providers.http import Http
+from .providers.http import Http, RateLimited
 from .providers.metar import MetarSource
 from .providers.notam import FaaNotams
 from .providers.routes import Routes, infer_from_airport
@@ -63,7 +63,8 @@ class App:
         if self.airports.runways_csv is None:
             log.warning("no runway data in %s/ourairports; the RUNWAYS section is hidden until "
                         "`python -m yaft prefetch` downloads it", self.cache_dir)
-        self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key)
+        self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key,
+                                       g.aircraft.daily_limit)
         self.routes = Routes(http) if g.aircraft.routes else None
         self.weather = NWS(http, *self.home)
         self.metar = MetarSource(http)
@@ -149,6 +150,9 @@ class App:
             # the request count is set by `poll_interval` alone (adsb.lol meters it).
             ttl = max(5, self.cfg.config.aircraft.poll_interval - 2)
             return self.aircraft.fetch(stop.lat, stop.lon, stop.max_radius_nm, ttl=ttl)
+        except RateLimited as e:
+            log.debug("aircraft: %s", e)
+            return [], True
         except Exception as e:  # noqa: BLE001
             log.warning("aircraft: %s", e)
             return [], True
@@ -193,6 +197,7 @@ class App:
             corner_label="HOME" if stop.kind == "home" else stop.airport.code_pair,
             as_of=now_utc, stale=stale, is_home=stop.kind == "home",
             epicenter=(stop.note.lat, stop.note.lon) if stop.kind == "earthquake" else None,
+            feed_usage=self.aircraft.usage_text(),
         )
         if self.quiet_end() and self.awake_until:
             map_data.note = f"awake until {min(self.awake_until, self.quiet_end()):%H:%M}"

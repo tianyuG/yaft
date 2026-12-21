@@ -161,6 +161,10 @@ sudo systemctl start yaft
 journalctl -u yaft -f
 ```
 
+The recent log can also be read from any browser on the home network at
+`http://yaft.local:8080/log` (`?q=aircraft` filters it), and `[config.log] file` writes a
+rotating log file. Each failed request is logged with its HTTP status and what the server said.
+
 ## Layout
 
 ```
