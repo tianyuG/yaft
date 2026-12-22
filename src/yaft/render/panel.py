@@ -285,8 +285,9 @@ def notam_section(d, p: PanelData, st: Style, x: int, y: int, w: int, bottom: in
     msg_f = fonts.font("sans", s(15))
     if p.notam_error or not p.notams:
         y = heading(d, st, x, y, w, "NOTAM")
-        fonts.text(d, (x + s(PAD), y), "NOTAMs unavailable" if p.notam_error else "No active NOTAMs",
-               font=msg_f, fill=c.panel_fg)
+        message = ("NOTAMs unavailable" if p.notam_error else
+                   "NOTAMs in a few minutes" if p.notam_waiting else "No active NOTAMs")
+        fonts.text(d, (x + s(PAD), y), message, font=msg_f, fill=c.panel_fg)
         return bottom
     footer_f = fonts.font("sans_bold", s(12))
     footer_y = bottom - s(PAD) - fonts.line_height(footer_f)

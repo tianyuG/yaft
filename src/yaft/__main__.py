@@ -44,7 +44,32 @@ def cmd_check(args) -> int:
     for w in cfg.warnings:
         print("warning:", w)
     print(f"{args.config}: OK ({len(cfg.aerodromes.watch)} aerodrome(s); NOTAMs "
-          f"{'on' if cfg.secrets.has_faa else 'off (no FAA key)'})")
+          f"{'from ' + cfg.secrets.faa_url if cfg.secrets.has_faa else 'off (no FAA key)'})")
+    return 0
+
+
+def cmd_notams(args) -> int:
+    """Ask the NOTAM service about one airport: checks the credentials without drawing a frame."""
+    from .providers.http import FetchError, Http
+    from .providers.notam import FaaNotams
+
+    cfg = _load(args)
+    for w in cfg.warnings:
+        print("warning:", w)
+    s = cfg.secrets
+    if not s.has_faa:
+        print("no client_id and client_secret under [faa_notam] in secrets.toml", file=sys.stderr)
+        return 1
+    icao = args.airport.upper()
+    try:
+        notams = FaaNotams(Http(contact=cfg.config.contact), s.faa_url, s.faa_client_id,
+                           s.faa_client_secret).fetch(icao)
+    except FetchError as e:
+        print(f"failed: {e}", file=sys.stderr)
+        return 1
+    for n in notams:
+        print(f"{n.number}  until {f'{n.end:%d %b %Y %H:%MZ}' if n.end else 'further notice'}\n  {n.text}")
+    print(f"{icao}: {len(notams)} NOTAM(s) in effect, from {s.faa_url}")
     return 0
 
 
@@ -112,7 +137,7 @@ def cmd_record(args) -> int:
 
     cfg = config_mod.load(FIXTURES / "config.toml", FIXTURES / "secrets.toml")
     app = App(cfg, RecordingHttp(FIXTURES, contact=cfg.config.contact), cache_dir=FIXTURES / "cache")
-    app.notams = None  # NOTAM fixtures are hand-made (no key needed)
+    app.notams = None  # NOTAM fixtures are hand-made, and the access token mustn't be recorded
     app.render_frame(dt.datetime.now().astimezone())
     (FIXTURES / "meta.json").write_text(json.dumps({"now": dt.datetime.now().astimezone().isoformat()}))
     print("recorded fixtures in", FIXTURES)
@@ -150,6 +175,11 @@ def main(argv=None) -> int:
     sp = sub.add_parser("check-config", help="validate the config file")
     common(sp)
     sp.set_defaults(func=cmd_check)
+
+    sp = sub.add_parser("notams", help="list an airport's NOTAMs (checks the FAA credentials)")
+    common(sp)
+    sp.add_argument("airport", help="airport code, e.g. KROA")
+    sp.set_defaults(func=cmd_notams)
 
     sp = sub.add_parser("record-fixtures", help="(developer) record live responses as test fixtures")
     sp.set_defaults(func=cmd_record)

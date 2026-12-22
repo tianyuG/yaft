@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from .providers.notam import PRODUCTION, STAGING, host_url
 from .quiet import parse_hhmm
 from .render.palette import BW, PROFILES, Profile
 
@@ -170,7 +171,7 @@ class Theme:
 class Secrets:
     faa_client_id: str = ""
     faa_client_secret: str = ""
-    faa_url: str = "https://external-api.faa.gov/notamapi/v1/notams"
+    faa_url: str = STAGING
     aircraft_api_key: str = ""  # sent as `x-api-key` to [config.aircraft] `url` (adsb.lol)
 
     @property
@@ -460,10 +461,18 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
 
     # ---- secrets
     s = (raw_secrets or {}).get("faa_notam") or {}
+    faa_url = host_url(s.get("url") or Secrets.faa_url)
+    if faa_url == "https://external-api.faa.gov":
+        # The example file used to name this older service, which NMS credentials don't work with.
+        faa_url = Secrets.faa_url
+        warnings.append(f"[faa_notam] `url` in secrets.toml is the FAA's old NOTAM API; using {faa_url} instead. "
+                        "Delete the line, or set it to the server your credentials are for")
+    elif not faa_url.startswith("https://"):
+        problems.append(f"[faa_notam] `url` should start with https://, like {STAGING!r} or {PRODUCTION!r}")
     secrets = Secrets(
-        faa_client_id=os.environ.get("YAFT_FAA_CLIENT_ID", s.get("client_id", "")),
-        faa_client_secret=os.environ.get("YAFT_FAA_CLIENT_SECRET", s.get("client_secret", "")),
-        faa_url=s.get("url", Secrets.faa_url),
+        faa_client_id=os.environ.get("YAFT_FAA_CLIENT_ID", s.get("client_id", "")).strip(),
+        faa_client_secret=os.environ.get("YAFT_FAA_CLIENT_SECRET", s.get("client_secret", "")).strip(),
+        faa_url=faa_url,
         aircraft_api_key=os.environ.get("YAFT_AIRCRAFT_API_KEY",
                                         ((raw_secrets or {}).get("aircraft") or {}).get("api_key", "")).strip(),
     )

@@ -108,7 +108,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 | Geocoding | US Census geocoder, OpenStreetMap Nominatim | no |
 | Weather, alerts | US National Weather Service | no |
 | METAR | aviationweather.gov | no |
-| NOTAM | FAA NOTAM API | **yes**: free from [api.faa.gov](https://api.faa.gov) |
+| NOTAM | FAA NOTAM Management Service (NMS-API) | **yes**: free, on request from 7-AWA-NAIMES@faa.gov |
 | Earthquakes | USGS real-time feed | no |
 
 ## Try it on a computer
@@ -118,6 +118,7 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/python -m yaft render --fixtures -n 3 -o out/demo.png   # offline, from recorded data
 cp config.example.toml config.toml        # then edit it
 .venv/bin/python -m yaft check-config
+.venv/bin/python -m yaft notams KROA      # tests the FAA credentials, if you have any
 .venv/bin/python -m yaft prefetch         # airport database + map outlines into cache/
 .venv/bin/python -m yaft render -o out/live.png
 .venv/bin/python -m yaft run              # serves frames at http://localhost:8080/frame.png

@@ -21,7 +21,7 @@ VERSION = "0.1"
 
 
 class FetchError(Exception):
-    pass
+    status: int | None = None  # the HTTP status, when the server answered with an error
 
 
 class RateLimited(FetchError):
@@ -149,7 +149,9 @@ class Http:
             raise FetchError(f"{method} {url}: 429 Too Many Requests (daily limit used up?){quota_text}; "
                              f"waiting {_duration(wait)}. Server said: {_snippet(r)!r}")
         if r.status_code >= 400:
-            raise FetchError(f"{method} {url}: HTTP {r.status_code}{quota_text}. Server said: {_snippet(r)!r}")
+            error = FetchError(f"{method} {url}: HTTP {r.status_code}{quota_text}. Server said: {_snippet(r)!r}")
+            error.status = r.status_code
+            raise error
         try:
             data = r.text if as_text else r.json()
         except ValueError as e:
@@ -157,6 +159,10 @@ class Http:
                              f"Server said: {_snippet(r)!r}") from e
         log.debug("%s %s: HTTP %s in %.1f s%s", method, url, r.status_code, took, quota_text)
         return data
+
+    def request(self, method: str, url: str, **kw) -> Any:
+        """One uncached request, for providers that keep their own results."""
+        return self._request(method, url, **kw)
 
     def get(self, url: str, *, ttl: float, params=None, headers=None, fixture: str | None = None,
             as_text: bool = False, method: str = "GET", json_body=None, form=None, timeout=None) -> Result:

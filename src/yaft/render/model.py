@@ -52,6 +52,7 @@ class PanelData:
     notam_page: int = 0  # page counter; the renderer takes it modulo the number of pages
     notam_shown: list[int] = field(default_factory=list)  # filled in by the renderer
     notam_error: bool = False
+    notam_waiting: bool = False  # not fetched yet: the service limits how often we ask
     notam_overflow: str = "truncate"
 
 
