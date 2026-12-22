@@ -47,6 +47,20 @@ def test_refresh_must_be_shorter_than_duration():
 def test_secrets_from_file():
     c = config.parse(example(), {"faa_notam": {"client_id": "a", "client_secret": "b"}})
     assert c.secrets.has_faa
+    assert c.secrets.faa_url == "https://api-staging.cgifederal-aim.com"
+
+
+def test_notam_server_address():
+    def parsed(url):
+        return config.parse(example(), {"faa_notam": {"client_id": "a", "client_secret": "b", "url": url}})
+
+    # the address as the FAA's email gives it
+    assert parsed("https://api-nms.aim.faa.gov/nmsapi/v1").secrets.faa_url == "https://api-nms.aim.faa.gov"
+    old = parsed("https://external-api.faa.gov/notamapi/v1/notams")
+    assert old.secrets.faa_url == "https://api-staging.cgifederal-aim.com"
+    assert any("old NOTAM API" in w for w in old.warnings)
+    with pytest.raises(ConfigError, match="https://"):
+        parsed("http://api-nms.aim.faa.gov")
 
 
 def stop(key, duration=100, refresh=50):
