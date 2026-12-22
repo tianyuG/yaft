@@ -22,7 +22,7 @@ from .providers.earthquake import USGS, find_trigger
 from .providers.geocode import geocode
 from .providers.http import Http, RateLimited
 from .providers.metar import MetarSource
-from .providers.notam import FaaNotams, Waiting
+from .providers.notam import DailyLimit, FaaNotams, Waiting
 from .providers.routes import Routes, infer_from_airport
 from .providers.weather import NWS, Alert
 from .render.model import MapData, PanelData, ScreenData
@@ -72,6 +72,7 @@ class App:
         self.notams = None
         if s.has_faa:
             self.notams = FaaNotams(http, s.faa_url, s.faa_client_id, s.faa_client_secret,
+                                    limit=DailyLimit(g.notam_daily_limit, None if offline else cfg.notam_count_file),
                                     pause=(lambda seconds: None) if offline else time.sleep)
         self.usgs = USGS(http, g.earthquake.min_magnitude) if g.earthquake.enabled else None
         self.up_deg = 0.0 if g.map_up == "north" else (FACINGS[g.facing] + 180) % 360

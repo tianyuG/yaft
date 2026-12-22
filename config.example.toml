@@ -76,6 +76,14 @@ metar_style = "both"
 #                then truncate if it still doesn't.
 notam_overflow = "truncate"
 
+# A safeguard for the FAA's NOTAM service: the most requests to send it in a day
+# (00:00 to 00:00 UTC), counting sign-ins and failed requests, and kept in the
+# cache folder so that restarting yaft doesn't reset it. At the limit, yaft logs a
+# warning, stops asking until the next day, and shows the NOTAMs it already has.
+# One airport on screen all day takes about 100, and five in quick rotation under
+# 300. Without this, yaft's one request every 3 minutes could reach about 500.
+notam_daily_limit = 300
+
 # Minimum NWS alert severity that is shown and colours the clock box:
 # "Extreme", "Severe", "Moderate" or "Minor".
 alert_min_severity = "Moderate"

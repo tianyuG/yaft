@@ -51,7 +51,7 @@ def cmd_check(args) -> int:
 def cmd_notams(args) -> int:
     """Ask the NOTAM service about one airport: checks the credentials without drawing a frame."""
     from .providers.http import FetchError, Http
-    from .providers.notam import FaaNotams
+    from .providers.notam import DailyLimit, FaaNotams
 
     cfg = _load(args)
     for w in cfg.warnings:
@@ -63,7 +63,8 @@ def cmd_notams(args) -> int:
     icao = args.airport.upper()
     try:
         notams = FaaNotams(Http(contact=cfg.config.contact), s.faa_url, s.faa_client_id,
-                           s.faa_client_secret).fetch(icao)
+                           s.faa_client_secret,
+                           limit=DailyLimit(cfg.config.notam_daily_limit, cfg.notam_count_file)).fetch(icao)
     except FetchError as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1

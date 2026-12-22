@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from .providers.notam import PRODUCTION, STAGING, host_url
+from .providers.notam import DAILY_LIMIT, PRODUCTION, STAGING, host_url
 from .quiet import parse_hhmm
 from .render.palette import BW, PROFILES, Profile
 
@@ -87,6 +87,7 @@ class GeneralConfig:
     units_wind: str = "kt"
     metar_style: str = "both"
     notam_overflow: str = "truncate"
+    notam_daily_limit: int = DAILY_LIMIT  # requests per UTC day, then none until the next
     alert_min_severity: str = "Moderate"
     cache_dir: str = "cache"
     runway_refresh_days: float = 7
@@ -187,6 +188,10 @@ class Config:
     secrets: Secrets
     base_dir: Path = Path(".")
     warnings: list[str] = field(default_factory=list)
+
+    @property
+    def notam_count_file(self) -> Path:
+        return self.cache_dir / "notam_requests.json"
 
     def path(self, p: str) -> Path:
         q = Path(p).expanduser()
@@ -379,6 +384,8 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     _choice(problems, "config", "metar_style", g.metar_style, ["raw", "decoded", "both"])
     _choice(problems, "config", "notam_overflow", g.notam_overflow, ["truncate", "shrink"])
     _choice(problems, "config", "alert_min_severity", g.alert_min_severity, SEVERITIES)
+    if g.notam_daily_limit < 1:
+        problems.append("[config] `notam_daily_limit` must be at least 1")
     if g.runway_refresh_days <= 0:
         problems.append("[config] `runway_refresh_days` must be more than 0")
 
