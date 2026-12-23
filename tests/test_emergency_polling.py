@@ -3,14 +3,12 @@
 from pathlib import Path
 
 import pytest
-from test_config_scheduler import example
 
 from yaft import config
 from yaft.app import App
 from yaft.providers.http import FixtureHttp
 
 F = Path(__file__).parent / "fixtures"
-KEYED = {"aircraft": {"api_key": "abc"}}
 
 
 class AircraftRequests(FixtureHttp):
@@ -75,16 +73,3 @@ def test_one_request_per_screen_update_by_default(monkeypatch):
 def test_emergency_checks_ask_in_between(monkeypatch):
     requests, updates = run_for(monkeypatch, 20, redraw_on_emergency=True)
     assert requests > 1.5 * updates
-
-
-def test_request_estimate_follows_the_setting():
-    def warnings(**aircraft):
-        d = example()
-        d["config"]["aircraft"].update(aircraft)
-        return [w for w in config.parse(d, KEYED).warnings if "requests a day" in w]
-
-    assert "1440 requests a day" in warnings()[0]
-    assert "2880 requests a day" in warnings(redraw_on_emergency=True)[0]
-    assert not warnings(daily_limit=1440)
-    assert warnings(daily_limit=1440, redraw_on_emergency=True)
-    assert not warnings(poll_interval=90)

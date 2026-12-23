@@ -65,7 +65,7 @@ class App:
             log.warning("no runway data in %s/ourairports; the RUNWAYS section is hidden until "
                         "`python -m yaft prefetch` downloads it", self.cache_dir)
         self.aircraft = AircraftSource(http, g.aircraft.url, cfg.secrets.aircraft_api_key,
-                                       g.aircraft.daily_limit)
+                                       g.aircraft.daily_limit, None if offline else cfg.aircraft_count_file)
         self.routes = Routes(http) if g.aircraft.routes else None
         self.weather = NWS(http, *self.home)
         self.metar = MetarSource(http)

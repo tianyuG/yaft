@@ -112,6 +112,8 @@ def test_quiet_hours_sleep_until_a_key(monkeypatch):
         if sleeps[0] == 200:
             raise KeyboardInterrupt
 
+    # The real one waits for a subprocess, which can use up the simulated sleeps.
+    monkeypatch.setattr(app_mod, "time_synced", lambda: True)
     monkeypatch.setattr(app_mod.time, "monotonic", lambda: t[0])
     monkeypatch.setattr(app_mod.time, "sleep", fake_sleep)
     CountingHttp.calls = 0

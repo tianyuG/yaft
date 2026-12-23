@@ -6,9 +6,8 @@ e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W.
 
 ![Simulated yaft frame for Inkplate 10: radar map of Roanoke (KROA) on the left; clock, weather, runways, METAR and NOTAMs on the right](docs/screenshot-kroa.png)
 
-*Simulated frame, not a live capture: Roanoke (ROA/KROA) as yaft lays it out for the
-Inkplate 10, rendered on a computer from the test fixtures (aircraft and weather recorded
-from adsb.lol and the NWS on 7 Dec 2026, and made-up sample NOTAMs).*
+*Simulated photo with real data: Roanoke (ROA/KROA) as yaft lays it out for the Inkplate 10,
+rendered on a computer with the aircraft, weather and NOTAMs of 23 Dec 2026, 10:29 UTC.*
 
 ![yaft running on an Inkplate 10 mounted on a pegboard, showing the radar map around Roanoke (KROA) with the clock, weather, runways and METAR on the right](docs/photo-inkplate10.jpg)
 
@@ -109,7 +108,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 
 | What | Source | Key needed? |
 |---|---|---|
-| Aircraft | [adsb.lol](https://adsb.lol) (readsb format; a local receiver works too) | optional (500 requests/day without one) |
+| Aircraft | [adsb.lol](https://adsb.lol) (readsb format; a local receiver works too) | optional (500 requests/day without one, 1,000 with a free one) |
 | Routes | [adsbdb.com](https://www.adsbdb.com) | no |
 | Airports, runways | [OurAirports](https://ourairports.com/data/) | no |
 | Map outlines | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass, © OpenStreetMap contributors (ODbL) | no |
