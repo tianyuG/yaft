@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from urllib.parse import urlsplit
 
 import requests
@@ -122,7 +122,8 @@ class Http:
         return method + " " + url + " " + json.dumps([params, body], sort_keys=True, default=str)
 
     def _request(self, method, url, *, params=None, json_body=None, headers=None, fixture=None, as_text=False,
-                 form=None, timeout=None):
+                 form=None, timeout=None, into: BinaryIO | None = None):
+        """`into`: write the body to this file as it arrives instead of returning it."""
         host = urlsplit(url).netloc
         until = self._backoff.get(host, 0)
         if time.time() < until:
@@ -130,7 +131,7 @@ class Http:
         started = time.monotonic()
         try:
             r = self.session.request(method, url, params=params, json=json_body, data=form, headers=headers,
-                                     timeout=timeout or self.timeout)
+                                     timeout=timeout or self.timeout, **({"stream": True} if into else {}))
         except requests.RequestException as e:
             raise FetchError(f"{method} {url}: {type(e).__name__}: {e}") from e
         took = time.monotonic() - started
@@ -152,6 +153,13 @@ class Http:
             error = FetchError(f"{method} {url}: HTTP {r.status_code}{quota_text}. Server said: {_snippet(r)!r}")
             error.status = r.status_code
             raise error
+        if into:
+            try:
+                for chunk in r.iter_content(1 << 16):
+                    into.write(chunk)
+            except requests.RequestException as e:
+                raise FetchError(f"{method} {url}: {type(e).__name__}: {e}") from e
+            return None
         try:
             data = r.text if as_text else r.json()
         except ValueError as e:

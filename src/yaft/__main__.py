@@ -49,9 +49,12 @@ def cmd_check(args) -> int:
 
 
 def cmd_notams(args) -> int:
-    """Ask the NOTAM service about one airport: checks the credentials without drawing a frame."""
+    """Bring the NOTAM database up to date and list one airport's: also checks the credentials."""
+    import sqlite3
+
     from .providers.http import FetchError, Http
-    from .providers.notam import FaaNotams
+    from .providers.notam import NotamDB, NotReady
+    from .providers.notam_sync import DailyLimit, NotamSync
 
     cfg = _load(args)
     for w in cfg.warnings:
@@ -60,17 +63,26 @@ def cmd_notams(args) -> int:
     if not s.has_faa:
         print("no client_id and client_secret under [faa_notam] in secrets.toml", file=sys.stderr)
         return 1
-    icao = args.airport.upper()
+    airport = args.airport.upper()
+    failed = False
     try:
-        notams = FaaNotams(Http(contact=cfg.config.contact), s.faa_url, s.faa_client_id,
-                           s.faa_client_secret).fetch(icao)
-    except FetchError as e:
-        print(f"failed: {e}", file=sys.stderr)
-        return 1
+        NotamSync(Http(contact=cfg.config.contact), s.faa_url, s.faa_client_id, s.faa_client_secret,
+                  cfg.notam_db_file, interval=cfg.config.notam_interval,
+                  limit=DailyLimit(cfg.config.notam_daily_limit, cfg.notam_count_file)).run_once()
+    except (FetchError, sqlite3.Error) as e:
+        print(f"update failed: {e}", file=sys.stderr)
+        failed = True
+    with NotamDB(cfg.notam_db_file) as db:
+        try:
+            notams = db.fetch(airport)
+        except NotReady as e:
+            print(f"{e}. A download that fails is tried again after 30 minutes, 3 times a day at most.", file=sys.stderr)
+            return 1
+        as_of = dt.datetime.fromtimestamp(db.oldest_cover(), dt.timezone.utc)
     for n in notams:
         print(f"{n.number}  until {f'{n.end:%d %b %Y %H:%MZ}' if n.end else 'further notice'}\n  {n.text}")
-    print(f"{icao}: {len(notams)} NOTAM(s) in effect, from {s.faa_url}")
-    return 0
+    print(f"{airport}: {len(notams)} NOTAM(s) in effect, from {s.faa_url}, as of {as_of:%d %b %H:%MZ}")
+    return int(failed)
 
 
 def cmd_render(args) -> int:
@@ -85,6 +97,11 @@ def cmd_render(args) -> int:
             print(f"unknown stop {args.stop}; choose from {', '.join(keys)}", file=sys.stderr)
             return 2
         app.scheduler.index = keys.index(args.stop.upper())
+    if app.notam_sync:
+        try:
+            app.notam_sync.run_once()
+        except Exception as e:  # noqa: BLE001
+            logging.warning("notams: %s", e)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     for i in range(args.frames):
@@ -137,7 +154,7 @@ def cmd_record(args) -> int:
 
     cfg = config_mod.load(FIXTURES / "config.toml", FIXTURES / "secrets.toml")
     app = App(cfg, RecordingHttp(FIXTURES, contact=cfg.config.contact), cache_dir=FIXTURES / "cache")
-    app.notams = None  # NOTAM fixtures are hand-made, and the access token mustn't be recorded
+    app.notams = None  # NOTAM fixtures are hand-made
     app.render_frame(dt.datetime.now().astimezone())
     (FIXTURES / "meta.json").write_text(json.dumps({"now": dt.datetime.now().astimezone().isoformat()}))
     print("recorded fixtures in", FIXTURES)

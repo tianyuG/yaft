@@ -76,6 +76,19 @@ metar_style = "both"
 #                then truncate if it still doesn't.
 notam_overflow = "truncate"
 
+# Minutes between checks for changed NOTAMs. yaft loads the full set once a day and
+# in between asks the FAA only for what has changed. 3 is the FAA's minimum.
+notam_interval = 60
+
+# A safeguard for the FAA's NOTAM service: the most requests to send it in a day
+# (00:00 to 00:00 UTC), counting sign-ins and failed requests, and kept in the
+# cache folder so that restarting yaft doesn't reset it. At the limit, yaft logs a
+# warning, stops asking until the next day, and shows the NOTAMs it already has.
+# 0 = to suit `notam_interval`: 101 at 60 minutes (a normal day takes about 57),
+# up to 703 at 3 minutes (about 539). Quiet hours and the number of aerodromes
+# you watch don't add to it.
+notam_daily_limit = 0
+
 # Minimum NWS alert severity that is shown and colours the clock box:
 # "Extreme", "Severe", "Moderate" or "Minor".
 alert_min_severity = "Moderate"

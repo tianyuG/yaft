@@ -22,7 +22,8 @@ from .providers.earthquake import USGS, find_trigger
 from .providers.geocode import geocode
 from .providers.http import Http, RateLimited
 from .providers.metar import MetarSource
-from .providers.notam import FaaNotams, Waiting
+from .providers.notam import NotamDB, NotReady, fixture_db
+from .providers.notam_sync import DailyLimit, NotamSync
 from .providers.routes import Routes, infer_from_airport
 from .providers.weather import NWS, Alert
 from .render.model import MapData, PanelData, ScreenData
@@ -69,12 +70,19 @@ class App:
         self.weather = NWS(http, *self.home)
         self.metar = MetarSource(http)
         s = cfg.secrets
-        self.notams = None
-        if s.has_faa:
-            self.notams = FaaNotams(http, s.faa_url, s.faa_client_id, s.faa_client_secret,
-                                    pause=(lambda seconds: None) if offline else time.sleep)
+        self.notams: NotamDB | None = None  # what is shown
+        self.notam_sync: NotamSync | None = None  # what keeps it current
+        if s.has_faa and offline:
+            self.notams = fixture_db(http.dir / "notams.json")
+        elif s.has_faa:
+            # Its own Http, because it works on another thread.
+            self.notam_sync = NotamSync(Http(contact=g.contact), s.faa_url, s.faa_client_id, s.faa_client_secret,
+                                        cfg.notam_db_file, interval=g.notam_interval,
+                                        limit=DailyLimit(g.notam_daily_limit, cfg.notam_count_file))
+            self.notams = NotamDB(cfg.notam_db_file)
         self.usgs = USGS(http, g.earthquake.min_magnitude) if g.earthquake.enabled else None
         self.up_deg = 0.0 if g.map_up == "north" else (FACINGS[g.facing] + 180) % 360
+        self._time_ok = False
         self._basemaps: dict[str, basemap_mod.Basemap | None] = {}
         self._handled_quakes: set[str] = set()
         self._known_emergencies: set[str] = set()
@@ -245,11 +253,12 @@ class App:
                 try:
                     panel.notams = self.notams.fetch(icao, now_utc)
                     panel.notam_page = self.scheduler.next_notam_page(advance)
-                except Waiting as e:
+                except NotReady as e:
                     log.debug("notams: %s", e)
-                    panel.notam_waiting = True
+                    panel.notam_error = bool(self.notam_sync and self.notam_sync.failed)
+                    panel.notam_waiting = not panel.notam_error
                 except Exception as e:  # noqa: BLE001
-                    (log.debug if isinstance(e, RateLimited) else log.warning)("notams: %s", e)
+                    log.warning("notams: %s", e)
                     panel.notam_error = True
         return ScreenData(map_data, panel)
 
@@ -303,6 +312,13 @@ class App:
 
     # ------------------------------------------------------------------ main loop
 
+    def _notams_paused(self) -> bool:
+        """No NOTAM updates in quiet hours, or before the clock is known to be right."""
+        if self.asleep():
+            return True
+        self._time_ok = self._time_ok or not self.cfg.config.display.require_time_sync or time_synced()
+        return not self._time_ok
+
     def run(self, display: Display) -> None:
         g = self.cfg.config
         d = g.display
@@ -315,6 +331,8 @@ class App:
         next_poll = time.monotonic() + g.aircraft.poll_interval
         next_quake = time.monotonic()
         was_asleep = False
+        if self.notam_sync:
+            self.notam_sync.start(self._notams_paused)
         # Screens with fast partial updates also get a quick update every
         # `partial_interval` (clock, positions, weather) between full redraws.
         partial = self.cfg.profile.partial_refresh and display.supports_partial

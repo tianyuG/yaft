@@ -269,8 +269,8 @@ curl -X POST --data next http://yaft.local:8080/command
 | Inkplate: "Wrong frame size" | `[config.display] profile` must be `inkplate10_bw` or `inkplate10_grey` |
 | Clock shows `--:--` | The Pi hasn't set its clock over the network yet. Check `timedatectl`. |
 | No NOTAM section | No FAA credentials in `secrets.toml` |
-| "NOTAMs unavailable" | Run `.venv/bin/python -m yaft notams KROA`, which prints what the FAA's server said. `invalid_client` means the id or secret is wrong, or `url` in `secrets.toml` is the other server (staging and production have separate credentials). |
-| "NOTAMs in a few minutes" | Normal when changing airports quickly: the FAA's production server allows one request every 3 minutes. |
+| "NOTAMs unavailable" | Run `.venv/bin/python -m yaft notams KROA`, which prints what the FAA's server said. If it says the server refused the client_id and client_secret, check them and `url` in `secrets.toml`: staging and production have separate credentials. If it says the daily limit is reached, yaft has stopped asking until 00:00 UTC; look for the cause at **http://yaft.local:8080/log?q=notam**. |
+| "NOTAMs in a few minutes" | Normal after the first start, while yaft loads the day's full set of NOTAMs: about 10 minutes, because the FAA's production server allows one request every 3 minutes. |
 | Map has no water or roads | Run `prefetch` on the Mac and copy `cache/` across again |
 | Map says "0 ac" and "(old data)" | The aircraft feed isn't answering. Open **http://yaft.local:8080/log?q=aircraft** on the Mac: each failed request is logged with the HTTP status and what the server said. A `429` means the adsb.lol daily allowance (500 without a key) is used up; it refills at 00:00 UTC. |
 | Anything else | **http://yaft.local:8080/log** (the last 1,000 log lines), or `journalctl -u yaft -f` on the Pi. For a log file that survives restarts, set `[config.log] file`. To see the Inkplate's own log, open the Arduino IDE's Serial Monitor at 115200 baud. |
