@@ -1,211 +1,341 @@
-"""The FAA's NMS-API: sign-in, request pacing and which NOTAMs are kept."""
+"""The FAA's NMS-API: one full load a day, changes every 3 minutes, and the local database."""
 
 import base64
 import datetime as dt
+import gzip
+import io
+import json
 
 import pytest
-from test_rate_limit import FakeResponse
 
-from yaft.providers import notam
+from yaft.providers import notam, notam_sync
 from yaft.providers.http import FetchError, Http, RateLimited
-from yaft.providers.notam import PRODUCTION, STAGING, DailyLimit, FaaNotams, LimitReached, Waiting
+from yaft.providers.notam import NotamDB, NotReady, read_notams
+from yaft.providers.notam_sync import CLASSIFICATIONS, PRODUCTION, STAGING, DailyLimit, LimitReached, NotamSync
 
-NOW = dt.datetime(2026, 12, 22, tzinfo=dt.timezone.utc)
-
-
-def reply(*notams):
-    return FakeResponse(data={"status": "Success", "data": {"geojson": [
-        {"properties": {"coreNOTAMData": {"notam": n, "notamTranslation": tr}}} for n, tr in notams]}})
+NOW = dt.datetime(2026, 12, 23, 0, 30, tzinfo=dt.timezone.utc)
+HOUR = 3600
 
 
-def one(number="12/001", translations=(), **kw):
-    return {"number": number, "type": "N", "classification": "DOM", "text": "RWY 06/24 CLSD", **kw}, list(translations)
+def iso(t):
+    return f"{dt.datetime.fromtimestamp(t, dt.timezone.utc):%Y-%m-%dT%H:%M:%S.000Z}"
 
 
-class Server:
-    """Answers sign-ins itself and hands out `replies` for everything else."""
+class Clock:
+    def __init__(self):
+        self.t = NOW.timestamp()
 
-    def __init__(self, *replies):
-        self.replies = list(replies)
-        self.headers = {}
-        self.signins = []
-        self.calls = []
-
-    def request(self, method, url, **kw):
-        if url.endswith("/v1/auth/token"):
-            self.signins.append((method, url, kw))
-            return FakeResponse(data={"access_token": f"t{len(self.signins)}", "expires_in": "1799"})
-        self.calls.append((method, url, kw))
-        return self.replies.pop(0)
+    def __call__(self):
+        return self.t
 
 
 @pytest.fixture
 def clock(monkeypatch):
-    class Clock:
-        now = 1000.0
+    c = Clock()
 
-    monkeypatch.setattr(notam.time, "monotonic", lambda: Clock.now)
-    return Clock
+    class FakeDate(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return dt.datetime.fromtimestamp(c.t, tz)
 
-
-def source(server, url=PRODUCTION):
-    http = Http()
-    http.session = server
-    return FaaNotams(http, url, "key", "secret", pause=lambda s: None)
-
-
-def test_sign_in_and_request(clock):
-    server = Server(reply(one()))
-    assert [n.number for n in source(server, STAGING + "/nmsapi/v1").fetch("KROA", NOW)] == ["12/001"]
-    method, url, kw = server.signins[0]
-    assert (method, url) == ("POST", STAGING + "/v1/auth/token")  # no /nmsapi here
-    assert kw["data"] == {"grant_type": "client_credentials"}
-    assert kw["headers"]["Authorization"] == "Basic " + base64.b64encode(b"key:secret").decode()
-    method, url, kw = server.calls[0]
-    assert (method, url) == ("GET", STAGING + "/nmsapi/v1/notams")
-    assert kw["params"] == {"location": "KROA"}
-    assert kw["headers"] == {"Authorization": "Bearer t1", "nmsResponseFormat": "GEOJSON"}
+    for module in (notam, notam_sync):
+        monkeypatch.setattr(module.time, "time", c)
+        monkeypatch.setattr(module.time, "monotonic", c)
+    monkeypatch.setattr(notam_sync.dt, "datetime", FakeDate)
+    return c
 
 
-def test_token_is_reused_then_renewed_before_it_expires(clock):
-    server = Server(reply(), reply(), reply())
-    src = source(server)
-    src.fetch("KROA", NOW)
-    clock.now += 200
-    src.fetch("KJFK", NOW)
-    assert len(server.signins) == 1
-    clock.now += 1600
-    src.fetch("KROA", NOW)
-    assert len(server.signins) == 2
+class Response:
+    headers = {}
+
+    def __init__(self, body=b"{}", status=200):
+        self.status_code = status
+        self.body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.text = self.body.decode("utf-8", "replace")
+
+    def json(self):
+        return json.loads(self.body)
+
+    def iter_content(self, size):
+        yield from (self.body[i:i + size] for i in range(0, len(self.body), size))
 
 
-def test_rejected_token_is_replaced_on_the_next_request(clock):
-    server = Server(FakeResponse(401), reply(one()))
-    src = source(server)
-    with pytest.raises(FetchError, match="401"):
-        src.fetch("KROA", NOW)
-    clock.now += 181
-    assert src.fetch("KROA", NOW)
-    assert server.calls[1][2]["headers"]["Authorization"] == "Bearer t2"
+class Server:
+    """Enough of NMS-API to load from, with its own idea of which NOTAMs there are."""
 
+    names = {"DOMESTIC": "DOM", "FDC": "FDC", "INTERNATIONAL": "INTL", "MILITARY": "MIL"}
 
-def test_production_gets_one_request_every_three_minutes(clock):
-    server = Server(reply(one()), reply(one("12/002")))
-    src = source(server)
-    src.fetch("KROA", NOW)
-    clock.now += 60
-    assert src.fetch("KROA", NOW)  # kept, not asked for again
-    with pytest.raises(Waiting):
-        src.fetch("KJFK", NOW)
-    assert len(server.calls) == 1
-    clock.now += 121
-    assert [n.number for n in src.fetch("KJFK", NOW)] == ["12/002"]
+    def __init__(self, clock):
+        self.clock = clock
+        self.headers = {}
+        self.notams = {}
+        self.log = []
+        self.broken = {}  # classification or "changes" -> HTTP status
+        self.truncate = False
+        for name in ("FDC", "INTERNATIONAL"):
+            self.put(f"other-{name}", classification=self.names[name], location="XYZ", icaoLocation="KXYZ")
+        self.put("12/001")
 
+    def put(self, number, **kw):
+        n = {"id": f"NMS_ID_{number}", "number": number, "type": "N", "classification": "DOM", "location": "ROA",
+             "icaoLocation": "KROA", "text": "RWY 06/24 CLSD", "lastUpdated": iso(self.clock()),
+             "effectiveStart": iso(self.clock() - HOUR), **kw}
+        self.notams[number] = n
 
-def test_staging_allows_quick_airport_changes(clock):
-    src = source(Server(reply(), reply()), STAGING)
-    src.fetch("KROA", NOW)
-    clock.now += 2
-    src.fetch("KJFK", NOW)
+    def features(self, notams):
+        return {"status": "Success", "data": {"geojson": [
+            {"type": "Feature", "properties": {"coreNOTAMData": {"notam": n}}} for n in notams]}}
 
-
-def test_failures_are_not_retried_every_update(clock):
-    server = Server(FakeResponse(500), reply(one()))
-    src = source(server, STAGING)
-    with pytest.raises(FetchError, match="500"):
-        src.fetch("KROA", NOW)
-    clock.now += 60
-    with pytest.raises(RateLimited) as e:
-        src.fetch("KROA", NOW)
-    assert not isinstance(e.value, Waiting)  # still shown as unavailable
-    assert len(server.calls) == 1
-    clock.now += 121
-    assert src.fetch("KROA", NOW)
-
-
-def test_old_notams_are_kept_when_a_refresh_fails(clock):
-    src = source(Server(reply(one()), FakeResponse(500)))
-    src.fetch("KROA", NOW)
-    clock.now += 1801
-    assert [n.number for n in src.fetch("KROA", NOW)] == ["12/001"]
-
-
-def test_error_reply_with_status_200(clock):
-    bad = FakeResponse(data={"status": "Failure", "errors": [{"code": "1", "message": "bad location"}]})
-    with pytest.raises(FetchError, match="bad location"):
-        source(Server(bad)).fetch("KROA", NOW)
-
-
-def test_kept_notams_start_and_expire_with_the_clock(clock):
-    src = source(Server(reply(
-        one("ends", effectiveEnd="2026-12-22T00:10:00.000Z"),
-        one("starts", effectiveStart="2026-12-22T00:10:00.000Z"))))
-    assert [n.number for n in src.fetch("KROA", NOW)] == ["ends"]
-    clock.now += 900
-    assert [n.number for n in src.fetch("KROA", NOW + dt.timedelta(minutes=15))] == ["starts"]
-
-
-def test_cancelled_and_duplicate_notams_are_dropped(clock):
-    src = source(Server(reply(
-        one("good"),
-        one("notice", type="C"),
-        one("cancelled", cancelationDate="2026-12-21T00:00:00.000Z"),
-        one("copy", classification="INTL"))))
-    assert [n.number for n in src.fetch("KROA", NOW)] == ["good"]
-
-
-def test_international_notams_are_kept_where_there_are_no_domestic_ones(clock):
-    assert source(Server(reply(one(classification="INTL")))).fetch("EGLL", NOW)
-
-
-def test_text_falls_back_to_the_translation(clock):
-    src = source(Server(reply(one(text="", translations=[{"type": "LOCAL_FORMAT", "simpleText": "!ROA 12/001 X"}]))))
-    assert src.fetch("KROA", NOW)[0].text == "!ROA 12/001 X"
-
-
-class FakeDate(dt.datetime):
-    today = NOW
-
-    @classmethod
-    def now(cls, tz=None):
-        return cls.today
+    def request(self, method, url, params=None, headers=None, **kw):
+        params = params or {}
+        if url.endswith("/v1/auth/token"):
+            self.log.append("sign-in")
+            self.signin = (method, url, headers, kw["data"])
+            return Response({"access_token": "t", "expires_in": "1799"}, self.broken.get("sign-in", 200))
+        assert headers == {"Authorization": "Bearer t", "nmsResponseFormat": "GEOJSON"}
+        if "/content/" in url:
+            assert url.startswith(STAGING + "/nmsapi/v1/content/") or url.startswith(PRODUCTION)
+            name = url.rsplit("/", 1)[1]
+            self.log.append(f"file {name}")
+            t = self.clock()
+            active = [n for n in self.notams.values() if n["classification"] == self.names[name]
+                      and not n.get("cancelationDate") and n.get("effectiveEnd", "9") > iso(t)]
+            body = gzip.compress(json.dumps({"type": "FeatureCollection", "features": self.features(active)["data"][
+                "geojson"]}).encode())
+            return Response(body[:-20] if self.truncate else body)
+        if "classification" in params:
+            name = params["classification"]
+            self.log.append(name)
+            assert params["allowRedirect"] == "false"
+            return Response({"status": "Success", "data": {"url": f"/v1/content/{name}"}}, self.broken.get(name, 200))
+        since = dt.datetime.strptime(params["lastUpdatedDate"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+        self.log.append("changes")
+        self.since = since.timestamp()
+        assert 0 < self.clock() - self.since < 24 * HOUR
+        return Response(self.features([n for n in self.notams.values() if n["lastUpdated"] >= iso(self.since)]),
+                        self.broken.get("changes", 200))
 
 
 @pytest.fixture
-def date(monkeypatch):
-    monkeypatch.setattr(FakeDate, "today", NOW)
-    monkeypatch.setattr(notam.dt, "datetime", FakeDate)
-    return FakeDate
+def server(clock):
+    s = Server(clock)
+    s.put("mil", classification="MIL", location="XYZ", icaoLocation="KXYZ")
+    return s
 
 
-def test_daily_limit_counts_sign_ins_and_stops_requests(clock, date, caplog):
-    server = Server(reply(one()), reply(one("12/002")))
-    src = source(server)
-    src._limit = DailyLimit(2)  # one sign-in and one request
-    src.fetch("KROA", NOW)
+def syncer(server, tmp_path, url=STAGING, limit=None, interval=3):
+    http = Http()
+    http.session = server
+    return NotamSync(http, url, "key", "secret", tmp_path / "notams.sqlite3", interval=interval, pause=lambda s: None,
+                     limit=limit or DailyLimit(10_000))
+
+
+def shown(tmp_path, clock, airport="KROA", url=STAGING):
+    with NotamDB(tmp_path / "notams.sqlite3", url) as db:
+        return [n.number for n in db.fetch(airport, dt.datetime.fromtimestamp(clock(), dt.timezone.utc))]
+
+
+def run(sync, clock, seconds, every=60):
+    """What the background thread does, without its waiting."""
+    end = clock.t + seconds
+    while clock.t < end:
+        try:
+            sync.run_once()
+            clock.t += every
+        except FetchError:
+            clock.t += sync._after_failure()
+
+
+def test_first_run_loads_everything_then_asks_for_changes(clock, server, tmp_path):
+    syncer(server, tmp_path).run_once()
+    assert server.log == ["sign-in"] + [x for c in CLASSIFICATIONS for x in (c, f"file {c}")] + ["changes"]
+    method, url, headers, form = server.signin
+    assert (method, url) == ("POST", STAGING + "/v1/auth/token")  # no /nmsapi here
+    assert headers["Authorization"] == "Basic " + base64.b64encode(b"key:secret").decode()
+    assert form == {"grant_type": "client_credentials"}
+    assert shown(tmp_path, clock) == ["12/001"]
+
+
+@pytest.mark.parametrize("interval, changes", [(60, 24), (3, 480)])
+def test_a_day_is_one_full_load_and_regular_changes(clock, server, tmp_path, interval, changes):
+    run(syncer(server, tmp_path, interval=interval), clock, 24 * HOUR, every=5)
+    assert all(server.log.count(c) == server.log.count(f"file {c}") == 1 for c in CLASSIFICATIONS)
+    assert changes * 0.96 <= server.log.count("changes") <= changes
+    assert len(server.log) <= notam_sync.normal_day(interval) < notam_sync.default_limit(interval)
+    run(syncer(server, tmp_path, interval=interval), clock, 60)
+    assert server.log.count("DOMESTIC") == 2
+
+
+def test_failed_changes_are_tried_again_before_the_next_hour(clock, server, tmp_path):
+    sync = syncer(server, tmp_path, interval=60)
+    server.broken["changes"] = 500
+    with pytest.raises(FetchError):
+        sync.run_once()
+    server.broken.clear()
+    clock.t += sync._after_failure()
+    sync.run_once()
+    assert server.log.count("changes") == 2
+
+
+def test_shortening_the_interval_takes_effect_at_once(clock, server, tmp_path):
+    syncer(server, tmp_path, interval=60).run_once()
+    clock.t += 200
+    syncer(server, tmp_path, interval=3).run_once()
+    assert server.log.count("changes") == 2
+
+
+def test_changes_overlap_by_a_minute(clock, server, tmp_path):
+    sync = syncer(server, tmp_path)
+    sync.run_once()
+    asked = clock.t
+    clock.t += 180
+    sync.run_once()
+    assert server.since == asked - 60
+
+
+def test_changes_are_applied(clock, server, tmp_path):
+    sync = syncer(server, tmp_path)
+    sync.run_once()
+    clock.t += 200
+    server.put("12/002")
+    server.put("12/001", cancelationDate=iso(clock.t - 10))
+    server.put("notice", type="C")
+    sync.run_once()
+    assert shown(tmp_path, clock) == ["12/002"]
+
+
+def test_restarts_ask_for_nothing_new(clock, server, tmp_path):
+    syncer(server, tmp_path).run_once()
+    before = len(server.log)
     for _ in range(5):
-        clock.now += 1801
-        assert [n.number for n in src.fetch("KROA", NOW)] == ["12/001"]  # what it already had
-    assert len(server.signins) + len(server.calls) == 2
-    assert caplog.text.count("daily limit of 2 NOTAM requests reached") == 1
-    with pytest.raises(RateLimited):
-        src.fetch("KJFK", NOW)
-    date.today = NOW + dt.timedelta(days=1)
-    clock.now += 1801
-    assert [n.number for n in src.fetch("KROA", NOW)] == ["12/002"]
-    assert len(server.signins) + len(server.calls) == 4
+        clock.t += 10
+        syncer(server, tmp_path).run_once()
+    assert len(server.log) == before
 
 
-def test_daily_limit_survives_a_restart(date, tmp_path):
+def test_full_load_drops_what_is_gone_but_not_newer_changes(clock, server, tmp_path):
+    sync = syncer(server, tmp_path)
+    sync.run_once()
+    run(sync, clock, 23 * HOUR)
+    del server.notams["12/001"]  # gone without the changes saying so
+    server.put("12/003", lastUpdated=iso(clock.t - 600))
+    with NotamDB(tmp_path / "notams.sqlite3") as db:  # known, but too new for the file
+        db.apply([{"notam": {**server.notams["12/003"], "id": "new", "number": "12/004", "lastUpdated": iso(clock.t)}}])
+    run(sync, clock, 1.2 * HOUR)
+    assert server.log.count("DOMESTIC") == 2
+    assert sorted(shown(tmp_path, clock)) == ["12/003", "12/004"]
+
+
+def test_quiet_hours_are_caught_up_in_one_request(clock, server, tmp_path):
+    sync = syncer(server, tmp_path)
+    sync.run_once()
+    asleep = clock.t
+    clock.t += 8 * HOUR
+    server.put("12/005", lastUpdated=iso(asleep + HOUR))
+    before = len(server.log)
+    sync.run_once()
+    assert server.log[before:] == ["sign-in", "changes"]
+    assert "12/005" in shown(tmp_path, clock)
+
+
+def test_after_days_off_the_full_load_comes_first(clock, server, tmp_path):
+    sync = syncer(server, tmp_path)
+    sync.run_once()
+    clock.t += 72 * HOUR
+    with pytest.raises(NotReady):
+        shown(tmp_path, clock)
+    server.log.clear()
+    sync.run_once()
+    assert server.log[1] == "DOMESTIC" and server.log[-1] == "changes"
+    assert shown(tmp_path, clock) == ["12/001"]
+
+
+def test_failed_load_is_tried_three_times_a_day(clock, server, tmp_path):
+    server.broken["INTERNATIONAL"] = 500
+    run(syncer(server, tmp_path), clock, 23 * HOUR)
+    assert server.log.count("INTERNATIONAL") == 3
+    assert server.log.count("DOMESTIC") == server.log.count("MILITARY") == 1
+    assert server.log.count("changes") > 400
+    assert shown(tmp_path, clock) == ["12/001"]  # US airports don't need it
+    with pytest.raises(NotReady):
+        shown(tmp_path, clock, "EGLL")
+
+
+def test_crash_loop_does_not_repeat_the_load(clock, server, tmp_path):
+    server.truncate = True
+    for _ in range(24 * 60):  # restarted every minute for a day
+        try:
+            syncer(server, tmp_path).run_once()
+        except FetchError as e:
+            assert "too early" in str(e)
+        clock.t += 60
+    assert all(server.log.count(c) == 3 for c in CLASSIFICATIONS)
+    with pytest.raises(NotReady):  # half a file is no use
+        shown(tmp_path, clock)
+
+
+def test_wrong_secret_does_not_use_up_the_load(clock, server, tmp_path):
+    server.broken["sign-in"] = 401
+    with pytest.raises(FetchError, match="401"):
+        syncer(server, tmp_path).run_once()
+    server.broken.clear()
+    syncer(server, tmp_path).run_once()
+    assert shown(tmp_path, clock) == ["12/001"]
+
+
+@pytest.mark.parametrize("interval", [3, 60])
+@pytest.mark.parametrize("what", ["changes", "sign-in"])
+def test_an_outage_stays_below_the_daily_limit(clock, server, tmp_path, interval, what):
+    sync = syncer(server, tmp_path, interval=interval)
+    sync.run_once()
+    server.broken[what] = 500
+    run(sync, clock, 22 * HOUR)
+    assert len(server.log) < notam_sync.default_limit(interval)
+    assert shown(tmp_path, clock) == ["12/001"]
+    server.broken.clear()
+    run(sync, clock, 3 * HOUR)
+    assert shown(tmp_path, clock) == ["12/001"]
+
+
+def test_another_server_starts_afresh(clock, server, tmp_path):
+    syncer(server, tmp_path).run_once()
+    with pytest.raises(NotReady):
+        shown(tmp_path, clock, url=PRODUCTION)
+    server.log.clear()
+    syncer(server, tmp_path, PRODUCTION + "/nmsapi/v1").run_once()
+    assert "DOMESTIC" in server.log and shown(tmp_path, clock, url=PRODUCTION) == ["12/001"]
+
+
+def test_token_is_not_sent_to_another_host(clock, server, tmp_path):
+    sync = syncer(server, tmp_path)
+    seen = []
+    sync.http.request = lambda method, url, **kw: seen.append(kw["headers"])
+    sync._get("https://storage.example.com/file.gz")
+    assert "Authorization" not in seen[0]
+
+
+# ---- the daily limit
+
+
+def test_daily_limit_stops_everything_until_the_next_day(clock, server, tmp_path, caplog):
+    sync = syncer(server, tmp_path, limit=DailyLimit(20))
+    run(sync, clock, 23 * HOUR)
+    assert len(server.log) == 20
+    assert caplog.text.count("daily limit of 20 NOTAM requests reached") == 1
+    run(sync, clock, 1.5 * HOUR)  # past 00:00 UTC
+    assert len(server.log) > 20
+
+
+def test_daily_limit_survives_a_restart(clock, tmp_path):
     path = tmp_path / "cache" / "count.json"
     DailyLimit(2, path).spend()
     DailyLimit(2, path).spend()
     with pytest.raises(LimitReached):
         DailyLimit(2, path).spend()
-    date.today = NOW - dt.timedelta(days=1)  # a clock that is wrong after a restart
+    clock.t -= 24 * HOUR  # a clock that is wrong after a restart
     DailyLimit(2, path).spend()
-    date.today = NOW
-    with pytest.raises(LimitReached):
+    clock.t += 24 * HOUR
+    with pytest.raises(RateLimited):
         DailyLimit(2, path).spend()
 
 
@@ -216,19 +346,88 @@ def test_unreadable_count_file(tmp_path, caplog):
     assert "can't read" in caplog.text
 
 
-def test_an_outage_stays_far_below_the_daily_limit(clock):
-    server = Server(*[FakeResponse(500)] * 100)
-    src = source(server)
-    for _ in range(24 * 60):  # a screen update every minute for a day
-        with pytest.raises(FetchError):
-            src.fetch("KROA", NOW)
-        clock.now += 60
-    assert len(server.signins) + len(server.calls) < 110
-
-
 def test_two_processes_share_the_count(tmp_path):
     a, b = DailyLimit(2, tmp_path / "count.json"), DailyLimit(2, tmp_path / "count.json")
     a.spend()
     b.spend()
     with pytest.raises(LimitReached):
         a.spend()
+
+
+# ---- reading replies
+
+
+def core(i, pad=0):
+    return {"properties": {"coreNOTAMData": {"notam": {"number": str(i), "text": 'É "quoted" }{ ' + "x" * pad}}}}
+
+
+@pytest.mark.parametrize("wrap", [
+    lambda items: json.dumps({"status": "Success", "data": {"geojson": items}}),
+    lambda items: json.dumps({"type": "FeatureCollection", "features": items}, indent=2, ensure_ascii=False),
+    lambda items: "\n".join(map(json.dumps, items)),
+])
+@pytest.mark.parametrize("pack", [bytes, gzip.compress, lambda b: gzip.compress(b[:99]) + gzip.compress(b[99:])])
+def test_reads_any_wrapping(wrap, pack):
+    items = [core(i, pad=i * 700) for i in range(150)]
+    got = list(read_notams(io.BytesIO(pack(wrap(items).encode()))))
+    assert got == [i["properties"]["coreNOTAMData"] for i in items]
+
+
+@pytest.mark.parametrize("body, message", [
+    (b'{"status": "Failure", "errors": [{"message": "bad date"}]}', "bad date"),
+    (b"<html>maintenance</html>", "maintenance"),
+    (json.dumps(core(1)).encode()[:-30], "middle of a NOTAM"),
+    (gzip.compress(json.dumps(core(1)).encode())[:-9], "too early"),
+])
+def test_bad_replies(body, message):
+    with pytest.raises(FetchError, match=message):
+        list(read_notams(io.BytesIO(body), may_be_empty=True))
+
+
+def test_no_changes_is_fine_but_an_empty_full_load_is_not():
+    body = b'{"status": "Success", "data": {"geojson": []}}'
+    assert list(read_notams(io.BytesIO(body), may_be_empty=True)) == []
+    with pytest.raises(FetchError, match="no NOTAMs"):
+        list(read_notams(io.BytesIO(body)))
+
+
+# ---- choosing what to show
+
+
+def db_with(*notams):
+    db = NotamDB(":memory:")
+    db.apply({"notam": {"id": n["number"], "location": "ROA", "classification": "DOM", "text": "X", **n}}
+             for n in notams)
+    db.db.executemany("INSERT INTO classes (name, covered) VALUES (?, 1e12)", [(c,) for c in CLASSIFICATIONS])
+    return db
+
+
+def numbers(db, airport="KROA", now=NOW):
+    return [n.number for n in db.fetch(airport, now)]
+
+
+def test_notams_start_and_expire_with_the_clock():
+    db = db_with({"number": "ends", "effectiveEnd": "2026-12-23T00:40:00.000Z"},
+                 {"number": "starts", "effectiveStart": "2026-12-23T00:40:00.000Z"})
+    assert numbers(db) == ["ends"]
+    assert numbers(db, now=NOW + dt.timedelta(minutes=15)) == ["starts"]
+
+
+def test_international_copies_are_left_out_only_where_there_are_domestic_ones():
+    db = db_with({"number": "a"}, {"number": "copy", "location": "KROA", "classification": "INTL"},
+                 {"number": "uk", "location": "EGLL", "classification": "INTL"})
+    assert numbers(db) == ["a"]
+    assert numbers(db, "EGLL") == ["uk"]
+
+
+def test_an_older_version_does_not_replace_a_newer_one():
+    db = db_with({"number": "a", "text": "NEW", "lastUpdated": "2026-12-22T00:00:00Z"})
+    db.apply([{"notam": {"id": "a", "number": "a", "location": "ROA", "text": "OLD",
+                         "lastUpdated": "2026-12-21T00:00:00Z"}}])
+    assert [n.text for n in db.fetch("KROA", NOW)] == ["NEW"]
+
+
+def test_text_falls_back_to_the_translation():
+    db = db_with()
+    db.apply([{"notam": {"number": "1", "location": "ROA"}, "notamTranslation": [{"simpleText": "!ROA 1 X"}]}])
+    assert db.fetch("KROA", NOW)[0].text == "!ROA 1 X"

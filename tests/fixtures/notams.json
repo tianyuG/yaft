@@ -12,7 +12,10 @@
        "effectiveStart": "2026-12-06T00:00:00.000Z",
        "effectiveEnd": "2027-01-31T23:59:00.000Z",
        "text": "SAMPLE NOTAM - RWY 06/24 CLSD 0400-1100 DLY FOR MAINT. THIS IS TEST DATA FOR THE YAFT DISPLAY AND IS DELIBERATELY LONG SO THAT THE OVERFLOW HANDLING CAN BE SEEN: IT KEEPS GOING WITH MORE WORDS ABOUT TAXIWAYS, LIGHTING, OBSTACLES, CRANES, FREQUENCIES AND PROCEDURES UNTIL IT NO LONGER FITS IN THE SPACE THAT IS LEFT ON THE RIGHT HAND PANEL OF THE SCREEN, WHICH SHOULD TRIGGER EITHER TRUNCATION WITH AN ELLIPSIS OR A SMALLER FONT DEPENDING ON THE NOTAM_OVERFLOW SETTING IN THE CONFIG FILE. MORE TEXT. EVEN MORE TEXT TO BE SURE.",
-       "type": "N"
+       "type": "N",
+       "id": "NMS_ID_SAMPLE/001",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }
@@ -26,7 +29,10 @@
        "effectiveStart": "2026-12-05T12:00:00.000Z",
        "effectiveEnd": "2026-12-20T12:00:00.000Z",
        "text": "SAMPLE NOTAM - TWY B BTN TWY B1 AND TWY B3 CLSD. TEST DATA.",
-       "type": "N"
+       "type": "N",
+       "id": "NMS_ID_SAMPLE/002",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }
@@ -39,7 +45,10 @@
        "classification": "DOM",
        "effectiveStart": "2026-11-20T00:00:00.000Z",
        "text": "SAMPLE NOTAM - OBST TOWER LGT (ASR 0000000) 371900N0795900W (2.1NM NW ROA) 1349FT (199FT AGL) U/S. TEST DATA.",
-       "type": "N"
+       "type": "N",
+       "id": "NMS_ID_SAMPLE/003",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }
@@ -52,7 +61,10 @@
        "classification": "DOM",
        "effectiveStart": "2027-03-01T00:00:00.000Z",
        "text": "SAMPLE NOTAM - NOT YET EFFECTIVE, SHOULD BE FILTERED OUT.",
-       "type": "N"
+       "type": "N",
+       "id": "NMS_ID_SAMPLE/004",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }
@@ -66,7 +78,10 @@
        "type": "N",
        "effectiveStart": "2026-12-01T00:00:00.000Z",
        "effectiveEnd": "2027-01-31T23:59:00.000Z",
-       "text": "SAMPLE NOTAM - INTERNATIONAL COPY OF SAMPLE/001, SHOULD BE LEFT OUT."
+       "text": "SAMPLE NOTAM - INTERNATIONAL COPY OF SAMPLE/001, SHOULD BE LEFT OUT.",
+       "id": "NMS_ID_A0001/26",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }
@@ -79,7 +94,10 @@
        "classification": "MIL",
        "type": "C",
        "effectiveStart": "2026-12-06T00:00:00.000Z",
-       "text": "SAMPLE NOTAM - CANCELLATION NOTICE, SHOULD BE LEFT OUT."
+       "text": "SAMPLE NOTAM - CANCELLATION NOTICE, SHOULD BE LEFT OUT.",
+       "id": "NMS_ID_SAMPLE/005",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }
@@ -94,7 +112,10 @@
        "effectiveStart": "2026-12-01T00:00:00.000Z",
        "effectiveEnd": "2027-01-31T23:59:00.000Z",
        "cancelationDate": "2026-12-06T00:00:00.000Z",
-       "text": "SAMPLE NOTAM - CANCELLED EARLY, SHOULD BE FILTERED OUT."
+       "text": "SAMPLE NOTAM - CANCELLED EARLY, SHOULD BE FILTERED OUT.",
+       "id": "NMS_ID_SAMPLE/006",
+       "location": "ROA",
+       "icaoLocation": "KROA"
       }
      }
     }

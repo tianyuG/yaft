@@ -50,6 +50,19 @@ def test_secrets_from_file():
     assert c.secrets.faa_url == "https://api-staging.cgifederal-aim.com"
 
 
+def test_notam_interval_and_daily_limit():
+    def parsed(**settings):
+        raw = example()
+        raw["config"].update(settings)
+        return config.parse(raw)
+
+    assert (parsed().config.notam_interval, parsed().config.notam_daily_limit) == (60, 101)
+    assert parsed(notam_interval=3).config.notam_daily_limit == 703
+    assert any("normal day" in w for w in parsed(notam_interval=3, notam_daily_limit=100).warnings)
+    with pytest.raises(ConfigError, match="notam_interval"):
+        parsed(notam_interval=2)
+
+
 def test_notam_server_address():
     def parsed(url):
         return config.parse(example(), {"faa_notam": {"client_id": "a", "client_secret": "b", "url": url}})

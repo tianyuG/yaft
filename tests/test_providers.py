@@ -7,7 +7,7 @@ from yaft.providers.airports import AirportDB, read_index
 from yaft.providers.earthquake import find_trigger, parse_feed
 from yaft.providers.http import FixtureHttp
 from yaft.providers.metar import MetarSource, decode
-from yaft.providers.notam import FaaNotams
+from yaft.providers.notam import fixture_db
 from yaft.providers.routes import plausible
 from yaft.providers.weather import NWS, icon_from_nws
 
@@ -55,7 +55,7 @@ def test_notams_filter_future():
     # At the fixtures' recorded time, so the result doesn't change as the real date passes
     # SAMPLE/002's end (2026-12-20).
     now = dt.datetime.fromisoformat(json.loads((F / "meta.json").read_text())["now"])
-    n = FaaNotams(FixtureHttp(F), "https://x", "id", "secret").fetch("KROA", now)
+    n = fixture_db(F / "notams.json").fetch("KROA", now)
     assert [x.number for x in n] == ["SAMPLE/001", "SAMPLE/002", "SAMPLE/003"]
 
 
