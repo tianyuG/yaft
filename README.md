@@ -209,7 +209,10 @@ yaft is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
   keep it if you change the layout. Outlines cached in `cache/` stay under the ODbL.
 - **Fonts:** the bundled Iosevka Term files in `assets/fonts` are under the SIL Open Font
   License 1.1 (`assets/fonts/OFL-Iosevka.txt`), not the Apache License.
-- Other data sources (adsb.lol, adsbdb, OurAirports, NWS, aviationweather.gov, FAA, USGS)
+- **Aircraft data:** positions come from [adsb.lol](https://adsb.lol), available under the
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The radar map credits it next
+  to OpenStreetMap. yaft only shows the data and doesn't republish it.
+- Other data sources (adsbdb, OurAirports, NWS, aviationweather.gov, FAA, USGS)
   have their own terms; check them before redistributing their data.
   
 ## 🤖 AI Disclaimer
