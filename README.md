@@ -99,7 +99,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
   switches to that airport for `override_minutes` and the alert box shows the magnitude,
   distance and USGS intensity.
 - **NOTAMs.** As the FAA asks, yaft loads the full set of NOTAMs once a day into a small
-  database (`cache/notams.sqlite3`), then asks only for what has changed, every
+  database in `cache/`, then asks only for what has changed, every
   `notam_interval` (60) minutes. It pauses in quiet hours and catches up afterwards.
 - **Map outlines.** OpenStreetMap water, highways and runways are downloaded once per stop
   (`prefetch`), simplified per zoom level and cached. A stop with no outlines of its own

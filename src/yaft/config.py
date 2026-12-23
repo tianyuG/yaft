@@ -7,6 +7,7 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .providers.notam_sync import (MAX_INTERVAL, MIN_INTERVAL, PRODUCTION, STAGING, default_limit, host_url,
                                     normal_day)
@@ -197,7 +198,9 @@ class Config:
 
     @property
     def notam_db_file(self) -> Path:
-        return self.cache_dir / "notams.sqlite3"
+        # One for each server: they number NOTAMs differently, and going back and forth
+        # between them mustn't lead to another full load.
+        return self.cache_dir / f"notams-{urlsplit(self.secrets.faa_url).netloc}.sqlite3"
 
     def path(self, p: str) -> Path:
         q = Path(p).expanduser()

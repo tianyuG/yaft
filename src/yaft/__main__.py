@@ -72,11 +72,11 @@ def cmd_notams(args) -> int:
     except (FetchError, sqlite3.Error) as e:
         print(f"update failed: {e}", file=sys.stderr)
         failed = True
-    with NotamDB(cfg.notam_db_file, s.faa_url) as db:
+    with NotamDB(cfg.notam_db_file) as db:
         try:
             notams = db.fetch(airport)
         except NotReady as e:
-            print(f"{e}. A failed load is tried again after 30 minutes, 3 times a day at most.", file=sys.stderr)
+            print(f"{e}. A download that fails is tried again after 30 minutes, 3 times a day at most.", file=sys.stderr)
             return 1
         as_of = dt.datetime.fromtimestamp(db.oldest_cover(), dt.timezone.utc)
     for n in notams:

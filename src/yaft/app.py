@@ -79,7 +79,7 @@ class App:
             self.notam_sync = NotamSync(Http(contact=g.contact), s.faa_url, s.faa_client_id, s.faa_client_secret,
                                         cfg.notam_db_file, interval=g.notam_interval,
                                         limit=DailyLimit(g.notam_daily_limit, cfg.notam_count_file))
-            self.notams = NotamDB(cfg.notam_db_file, s.faa_url)
+            self.notams = NotamDB(cfg.notam_db_file)
         self.usgs = USGS(http, g.earthquake.min_magnitude) if g.earthquake.enabled else None
         self.up_deg = 0.0 if g.map_up == "north" else (FACINGS[g.facing] + 180) % 360
         self._time_ok = False

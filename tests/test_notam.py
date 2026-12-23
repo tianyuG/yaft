@@ -1,6 +1,7 @@
 """The FAA's NMS-API: one full load a day, changes every 3 minutes, and the local database."""
 
 import base64
+import contextlib
 import datetime as dt
 import gzip
 import io
@@ -70,6 +71,7 @@ class Server:
         self.headers = {}
         self.notams = {}
         self.log = []
+        self.pulls = []
         self.broken = {}  # classification or "changes" -> HTTP status
         self.truncate = False
         for name in ("FDC", "INTERNATIONAL"):
@@ -86,23 +88,27 @@ class Server:
         return {"status": "Success", "data": {"geojson": [
             {"type": "Feature", "properties": {"coreNOTAMData": {"notam": n}}} for n in notams]}}
 
+    def file(self, name):
+        active = [n for n in self.notams.values() if n["classification"] == self.names[name]
+                  and not n.get("cancelationDate") and n.get("effectiveEnd", "9") > iso(self.clock())]
+        return gzip.compress(json.dumps({"type": "FeatureCollection",
+                                         "features": self.features(active)["data"]["geojson"]}).encode())
+
     def request(self, method, url, params=None, headers=None, **kw):
         params = params or {}
         if url.endswith("/v1/auth/token"):
             self.log.append("sign-in")
             self.signin = (method, url, headers, kw["data"])
             return Response({"access_token": "t", "expires_in": "1799"}, self.broken.get("sign-in", 200))
+        if "/content/" not in url:
+            self.pulls.append(self.clock())
         assert headers == {"Authorization": "Bearer t", "nmsResponseFormat": "GEOJSON"}
         if "/content/" in url:
             assert url.startswith(STAGING + "/nmsapi/v1/content/") or url.startswith(PRODUCTION)
             name = url.rsplit("/", 1)[1]
             self.log.append(f"file {name}")
-            t = self.clock()
-            active = [n for n in self.notams.values() if n["classification"] == self.names[name]
-                      and not n.get("cancelationDate") and n.get("effectiveEnd", "9") > iso(t)]
-            body = gzip.compress(json.dumps({"type": "FeatureCollection", "features": self.features(active)["data"][
-                "geojson"]}).encode())
-            return Response(body[:-20] if self.truncate else body)
+            body = self.file(name)
+            return Response(body[:-20] if self.truncate else body, self.broken.get(f"file {name}", 200))
         if "classification" in params:
             name = params["classification"]
             self.log.append(name)
@@ -123,15 +129,22 @@ def server(clock):
     return s
 
 
+def db_path(tmp_path, url=STAGING):
+    return tmp_path / f"{url[12:17]}.sqlite3"
+
+
 def syncer(server, tmp_path, url=STAGING, limit=None, interval=3):
+    def pause(seconds):
+        server.clock.t += seconds if seconds != notam_sync.PAUSE else 0
+
     http = Http()
     http.session = server
-    return NotamSync(http, url, "key", "secret", tmp_path / "notams.sqlite3", interval=interval, pause=lambda s: None,
+    return NotamSync(http, url, "key", "secret", db_path(tmp_path, url), interval=interval, pause=pause,
                      limit=limit or DailyLimit(10_000))
 
 
 def shown(tmp_path, clock, airport="KROA", url=STAGING):
-    with NotamDB(tmp_path / "notams.sqlite3", url) as db:
+    with NotamDB(db_path(tmp_path, url)) as db:
         return [n.number for n in db.fetch(airport, dt.datetime.fromtimestamp(clock(), dt.timezone.utc))]
 
 
@@ -162,7 +175,7 @@ def test_a_day_is_one_full_load_and_regular_changes(clock, server, tmp_path, int
     assert all(server.log.count(c) == server.log.count(f"file {c}") == 1 for c in CLASSIFICATIONS)
     assert changes * 0.96 <= server.log.count("changes") <= changes
     assert len(server.log) <= notam_sync.normal_day(interval) < notam_sync.default_limit(interval)
-    run(syncer(server, tmp_path, interval=interval), clock, 60)
+    run(syncer(server, tmp_path, interval=interval), clock, 600)
     assert server.log.count("DOMESTIC") == 2
 
 
@@ -219,7 +232,7 @@ def test_full_load_drops_what_is_gone_but_not_newer_changes(clock, server, tmp_p
     run(sync, clock, 23 * HOUR)
     del server.notams["12/001"]  # gone without the changes saying so
     server.put("12/003", lastUpdated=iso(clock.t - 600))
-    with NotamDB(tmp_path / "notams.sqlite3") as db:  # known, but too new for the file
+    with NotamDB(db_path(tmp_path)) as db:  # known, but too new for the file
         db.apply([{"notam": {**server.notams["12/003"], "id": "new", "number": "12/004", "lastUpdated": iso(clock.t)}}])
     run(sync, clock, 1.2 * HOUR)
     assert server.log.count("DOMESTIC") == 2
@@ -262,16 +275,44 @@ def test_failed_load_is_tried_three_times_a_day(clock, server, tmp_path):
 
 
 def test_crash_loop_does_not_repeat_the_load(clock, server, tmp_path):
-    server.truncate = True
-    for _ in range(24 * 60):  # restarted every minute for a day
-        try:
+    server.broken = {f"file {c}": 500 for c in CLASSIFICATIONS}
+    for _ in range(23 * 60):  # restarted every minute for a day
+        with pytest.raises(FetchError) if not server.log else contextlib.suppress(FetchError):
             syncer(server, tmp_path).run_once()
-        except FetchError as e:
-            assert "too early" in str(e)
         clock.t += 60
     assert all(server.log.count(c) == 3 for c in CLASSIFICATIONS)
+
+
+def test_unreadable_file_is_kept_not_downloaded_again(clock, server, tmp_path):
+    server.truncate = True
+    run(syncer(server, tmp_path), clock, 12 * HOUR)
+    assert all(server.log.count(f"file {c}") == 1 for c in CLASSIFICATIONS)
     with pytest.raises(NotReady):  # half a file is no use
         shown(tmp_path, clock)
+    for name in CLASSIFICATIONS:  # as if a later version of yaft could read it
+        syncer(server, tmp_path)._file(name).write_bytes(server.file(name))
+    syncer(server, tmp_path).run_once()
+    assert all(server.log.count(f"file {c}") == 1 for c in CLASSIFICATIONS)
+    assert shown(tmp_path, clock) == ["12/001"]
+    assert not list(tmp_path.glob("*.download"))
+
+
+def test_full_loads_are_24_hours_apart_even_with_restarts(clock, server, tmp_path):
+    loads = []
+    for _ in range(5 * 24 * 6):
+        before = server.log.count("DOMESTIC")
+        syncer(server, tmp_path, PRODUCTION, interval=60).run_once()
+        if server.log.count("DOMESTIC") > before:
+            loads.append(clock.t)
+        clock.t += 600
+    assert len(loads) >= 4 and min(b - a for a, b in zip(loads, loads[1:])) >= 24 * HOUR
+
+
+def test_production_requests_are_three_minutes_apart(clock, server, tmp_path):
+    run(syncer(server, tmp_path, PRODUCTION), clock, 25 * HOUR, every=20)
+    assert min(b - a for a, b in zip(server.pulls, server.pulls[1:])) >= 180
+    assert server.log.count("changes") > 450
+    assert shown(tmp_path, clock, url=PRODUCTION) == ["12/001"]
 
 
 def test_wrong_secret_does_not_use_up_the_load(clock, server, tmp_path):
@@ -297,13 +338,20 @@ def test_an_outage_stays_below_the_daily_limit(clock, server, tmp_path, interval
     assert shown(tmp_path, clock) == ["12/001"]
 
 
-def test_another_server_starts_afresh(clock, server, tmp_path):
-    syncer(server, tmp_path).run_once()
-    with pytest.raises(NotReady):
-        shown(tmp_path, clock, url=PRODUCTION)
-    server.log.clear()
-    syncer(server, tmp_path, PRODUCTION + "/nmsapi/v1").run_once()
-    assert "DOMESTIC" in server.log and shown(tmp_path, clock, url=PRODUCTION) == ["12/001"]
+def test_going_back_to_a_server_does_not_load_again(clock, server, tmp_path):
+    for url in (STAGING, PRODUCTION + "/nmsapi", STAGING, PRODUCTION):
+        syncer(server, tmp_path, url).run_once()
+        assert shown(tmp_path, clock, url=url) == ["12/001"]
+    assert server.log.count("DOMESTIC") == 2  # one for each
+
+
+def test_credentials_of_the_other_server(clock, server, tmp_path):
+    server.broken["sign-in"] = 401
+    sync = syncer(server, tmp_path, PRODUCTION, interval=60)
+    with pytest.raises(FetchError, match="api-nms.aim.faa.gov refused the client_id.*separate"):
+        sync.run_once()
+    run(sync, clock, 23 * HOUR)
+    assert set(server.log) == {"sign-in"} and len(server.log) < 35
 
 
 def test_token_is_not_sent_to_another_host(clock, server, tmp_path):

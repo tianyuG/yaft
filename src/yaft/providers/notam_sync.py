@@ -6,7 +6,8 @@ hour unless `notam_interval` says otherwise). This does that, on a thread of its
 because a full load can take a Pi Zero minutes:
 
 - Full load: one compressed GeoJSON file per classification, which the FAA counts as one
-  load together. When each was last tried is in the database, so restarts don't repeat it.
+  load together. Each at most once in any 24 hours; that is in the database, so restarts
+  don't repeat it. On the production server they are 3 minutes apart, like all requests.
 - Changes: `lastUpdatedDate` with a minute's overlap. The service looks back 24 hours at
   most; after a longer gap the full load, by then due again, starts over.
 - As a safeguard, a daily limit stops all requests should this pacing ever go wrong.
@@ -37,7 +38,8 @@ MIN_INTERVAL = 3  # minutes; the FAA allows one request for changes every 3 minu
 MAX_INTERVAL = 12 * 60  # comfortably within the 24 hours the service looks back
 OVERLAP = 60  # seconds that consecutive requests for changes overlap, as the FAA advises
 LOOK_BACK = DAY - 120  # the service refuses more than 24 hours
-LOAD_TRIES = 3  # per classification in 24 hours, when loading fails
+LOAD_EVERY = DAY + 300  # the FAA allows one full load every 24 hours at most
+LOAD_TRIES = 3  # per classification in 24 hours, when the download doesn't complete
 LOAD_RETRY = 1800  # seconds between those
 FILE_AGE = 3600  # allowance for the classifications' files not being made at the same moment
 PAUSE = 1.1  # staging takes one request a second
@@ -126,15 +128,23 @@ class NotamSync:
         self._token = ""
         self._token_until = 0.0  # time.monotonic()
         self._failures = 0  # in a row
+        self._gap = 0 if self.url == STAGING else MIN_INTERVAL * 60  # seconds between a full load's files
+        self._unreadable: set[str] = set()  # downloads that this version of yaft can't read
 
     # ---- requests
 
     def _authorize(self) -> str:
         if not self._token or time.monotonic() >= self._token_until:
             self._limit.spend()
-            data = self.http.request("POST", f"{self.url}/v1/auth/token",
-                                     headers={"Authorization": f"Basic {self._basic}"},
-                                     form={"grant_type": "client_credentials"})
+            try:
+                data = self.http.request("POST", f"{self.url}/v1/auth/token",
+                                         headers={"Authorization": f"Basic {self._basic}"},
+                                         form={"grant_type": "client_credentials"})
+            except FetchError as e:
+                if e.status in (400, 401, 403):
+                    raise FetchError(f"{urlsplit(self.url).netloc} refused the client_id and client_secret in "
+                                     f"secrets.toml (staging and production have separate ones). {e}") from e
+                raise
             if not data.get("access_token"):
                 raise FetchError("NOTAM service: the sign-in reply had no access token")
             self._token = data["access_token"]
@@ -158,22 +168,32 @@ class NotamSync:
 
     # ---- the two kinds of update
 
-    def _load_due(self, db: NotamDB, now: float) -> str | None:
-        """The classification to load next, if any."""
+    def _file(self, name: str) -> Path:
+        return self.db_path.with_name(f"{self.db_path.stem}-{name}.download")
+
+    def _due(self, db: NotamDB, now: float) -> str | None:
+        """What to do next: a classification to load, "changes" or nothing."""
         for name in CLASSIFICATIONS:
-            loaded, tries = db.loads(name)
-            recent = [t for t in tries if abs(now - t) < DAY]
-            if loaded is not None and abs(now - loaded) < DAY:
-                continue
-            if len(recent) < LOAD_TRIES and (not recent or now - max(recent) >= LOAD_RETRY):
+            if name not in self._unreadable and db.get(f"unread {name}"):
                 return name
+            pulled = float(db.get(f"pulled {name}") or 0)
+            tries = [t for t in db.tries(name) if abs(now - t) < DAY]
+            if abs(now - pulled) >= LOAD_EVERY and len(tries) < LOAD_TRIES and (
+                    not tries or now - max(tries) >= LOAD_RETRY):
+                return name
+        if db.oldest_cover() is not None and db.free("next_changes", now, self._every):
+            return "changes"
         return None
 
-    def _load(self, db: NotamDB, name: str) -> None:
+    def _pull(self, db: NotamDB, name: str) -> None:
+        """Download a classification's file. Once that is complete it counts as the day's pull,
+        so it is kept until it has been read, even by a later run of yaft."""
         self._authorize()  # before counting this as a try: a wrong secret isn't one
         started = time.time()
+        if not db.claim("next_pull", started, self._gap, self._gap):
+            return
         db.add_try(name, started)
-        log.info("notams: loading all %s NOTAMs (once a day)", name)
+        log.info("notams: downloading all %s NOTAMs (once a day)", name)
         reply = self._get(f"{self.url}/nmsapi/v1/notams",
                           params={"classification": name, "allowRedirect": "false"})
         link = ((reply.get("data") or {}).get("url") or "") if isinstance(reply, dict) else ""
@@ -181,21 +201,39 @@ class NotamSync:
             raise FetchError(f"NOTAM service: no file for {name} in the reply: {str(reply)[:200]}")
         if link.startswith("/"):  # documented both with and without the /nmsapi
             link = self.url + ("" if link.startswith("/nmsapi/") else "/nmsapi") + link
-        with tempfile.TemporaryFile(dir=self.db_path.parent) as f:
+        with open(self._file(name), "wb") as f:
             self._get(link, into=f)
-            f.seek(0)
-            count = db.replace_all(name, read_notams(f), started)
+        db.set(f"pulled {name}", started)
+        db.set(f"unread {name}", 1)
+
+    def _load(self, db: NotamDB, name: str) -> None:
+        if not db.get(f"unread {name}"):
+            self._pull(db, name)
+            if not db.get(f"unread {name}"):
+                return  # another process was first
+        began = time.monotonic()
+        pulled = float(db.get(f"pulled {name}"))
+        try:
+            with open(self._file(name), "rb") as f:
+                count = db.replace_all(name, read_notams(f), pulled)
+        except FileNotFoundError:
+            db.set(f"unread {name}", 0)
+            raise FetchError(f"the downloaded {name} NOTAMs are gone; loading them again tomorrow") from None
+        except FetchError:
+            self._unreadable.add(name)
+            raise
         if name == CLASSIFICATIONS[0]:
             # New domestic NOTAMs come in all the time, so the newest tells how old the files are.
-            db.set("files_from", min(db.newest(name) or 0, started) - FILE_AGE)
-        db.loaded(name, started, max(float(db.get("files_from") or 0), started - LOOK_BACK + FILE_AGE))
-        log.info("notams: loaded %d %s NOTAMs in %.0f s", count, name, time.time() - started)
+            db.set("files_from", min(db.newest(name) or 0, pulled) - FILE_AGE)
+        db.loaded(name, max(float(db.get("files_from") or 0), pulled - LOOK_BACK + FILE_AGE))
+        db.set(f"unread {name}", 0)
+        self._file(name).unlink(missing_ok=True)
+        log.info("notams: %d %s NOTAMs read in %.0f s", count, name, time.monotonic() - began)
 
     def _changes(self, db: NotamDB, now: float) -> None:
         self._authorize()
         since = max(min(db.oldest_cover(), now) - OVERLAP, now - LOOK_BACK)
-        # Only the minimum for now, so that a failure can be tried again sooner.
-        if not db.claim("next_changes", now, MIN_INTERVAL * 60, self._every):
+        if not db.claim("next_pull", now, MIN_INTERVAL * 60, MIN_INTERVAL * 60):
             return
         with tempfile.SpooledTemporaryFile(1 << 20, dir=self.db_path.parent) as f:
             self._get(f"{self.url}/nmsapi/v1/notams", into=f,
@@ -207,16 +245,13 @@ class NotamSync:
         log.debug("notams: %d changed in the last %.0f min", count, (now - since) / 60)
 
     def step(self, db: NotamDB) -> bool:
-        """Do the next thing that is due. False if nothing is."""
+        """Do the next thing that is due. False if nothing is, or if it has to wait."""
         now = time.time()
-        name = self._load_due(db, now)
+        due = self._due(db, now)
+        if not due or not db.free("next_pull", now, MIN_INTERVAL * 60):
+            return False
         try:
-            if name:
-                self._load(db, name)
-            elif db.oldest_cover() is not None and db.free("next_changes", now, self._every):
-                self._changes(db, now)
-            else:
-                return False
+            self._changes(db, now) if due == "changes" else self._load(db, due)
         except Exception:
             self.failed = True
             raise
@@ -226,9 +261,15 @@ class NotamSync:
 
     def run_once(self) -> None:
         """Everything that is due now (for one-off commands)."""
-        with NotamDB(self.db_path, self.url) as db:
-            while self.step(db):
-                pass
+        with NotamDB(self.db_path) as db:
+            while True:
+                if self.step(db):
+                    continue
+                if not self._due(db, time.time()):
+                    return
+                wait = max(1, db.wait("next_pull", time.time()))
+                log.info("notams: the FAA allows one request for NOTAMs every 3 minutes; going on in %.0f s", wait)
+                self._pause(wait)
 
     # ---- running alongside the display
 
@@ -242,7 +283,7 @@ class NotamSync:
         while True:
             wait = 5.0
             try:
-                db = db or NotamDB(self.db_path, self.url)
+                db = db or NotamDB(self.db_path)
                 while not paused() and self.step(db):
                     pass
             except Exception as e:  # noqa: BLE001

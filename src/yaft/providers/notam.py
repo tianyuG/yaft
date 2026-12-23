@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS notams (id TEXT PRIMARY KEY, class TEXT, number TEXT,
     starts REAL, ends REAL, updated REAL, text TEXT, load REAL);
 CREATE INDEX IF NOT EXISTS by_location ON notams (location);
 CREATE INDEX IF NOT EXISTS by_icao ON notams (icao);
-CREATE TABLE IF NOT EXISTS classes (name TEXT PRIMARY KEY, loaded REAL, covered REAL, newest REAL);
+CREATE TABLE IF NOT EXISTS classes (name TEXT PRIMARY KEY, covered REAL, newest REAL);
 CREATE TABLE IF NOT EXISTS tries (name TEXT, at REAL);
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value);
 """
@@ -144,21 +144,15 @@ ON CONFLICT (id) DO UPDATE SET load = max(load, excluded.load), {", ".join(
 
 
 class NotamDB:
-    """One connection; each thread opens its own. `server` is where the NOTAMs come from:
-    ids differ between the FAA's servers, so another server's NOTAMs are thrown away."""
+    """One connection; each thread opens its own."""
 
-    def __init__(self, path: Path | str, server: str = ""):
+    def __init__(self, path: Path | str):
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=30, isolation_level=None)
         self.db.execute("PRAGMA journal_mode = WAL")  # reading goes on during a full load
         self.db.execute("PRAGMA synchronous = NORMAL")
         self.db.executescript(_TABLES)
-        if server and self.get("server") != server:
-            with self._transaction():
-                for table in ("notams", "classes", "tries", "settings"):
-                    self.db.execute(f"DELETE FROM {table}")
-                self.set("server", server)
 
     def __enter__(self) -> "NotamDB":
         return self
@@ -179,6 +173,10 @@ class NotamDB:
     def set(self, name: str, value) -> None:
         self.db.execute("REPLACE INTO settings VALUES (?, ?)", (name, value))
 
+    def wait(self, name: str, now: float) -> float:
+        """Seconds until the reserved time is over."""
+        return float(self.get(name) or 0) - now
+
     def free(self, name: str, now: float, longest: float) -> bool:
         """Whether the reserved time is over. One further off than `longest` doesn't count:
         it is from a clock that was wrong, or from before the interval was shortened."""
@@ -194,10 +192,9 @@ class NotamDB:
 
     # ---- how current each classification is
 
-    def loads(self, name: str) -> tuple[float | None, list[float]]:
-        """When the latest full load started, and when all recent attempts did."""
-        return (self._one("SELECT loaded FROM classes WHERE name = ?", name),
-                [at for at, in self.db.execute("SELECT at FROM tries WHERE name = ?", (name,))])
+    def tries(self, name: str) -> list[float]:
+        """When downloading the full set was last tried."""
+        return [at for at, in self.db.execute("SELECT at FROM tries WHERE name = ?", (name,))]
 
     def add_try(self, name: str, at: float) -> None:
         self.db.execute("DELETE FROM tries WHERE at < ?", (at - 2 * DAY,))
@@ -207,10 +204,9 @@ class NotamDB:
         """The latest change in the classification's latest full load."""
         return self._one("SELECT newest FROM classes WHERE name = ?", name)
 
-    def loaded(self, name: str, at: float, covers: float) -> None:
+    def loaded(self, name: str, covers: float) -> None:
         """A full load that includes all changes up to `covers`."""
-        self.db.execute("UPDATE classes SET loaded = ?, covered = max(coalesce(covered, 0), ?) WHERE name = ?",
-                        (at, covers, name))
+        self.db.execute("UPDATE classes SET covered = max(coalesce(covered, 0), ?) WHERE name = ?", (covers, name))
 
     def oldest_cover(self) -> float | None:
         """All changes up to this time are in, for every classification loaded so far."""
