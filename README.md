@@ -10,6 +10,11 @@ e-paper, 1200×825), fed over Wi-Fi by a Raspberry Pi Zero W.
 Inkplate 10, rendered on a computer from the test fixtures (aircraft and weather recorded
 from adsb.lol and the NWS on 7 Dec 2026, and made-up sample NOTAMs).*
 
+![yaft running on a real Inkplate 10 mounted on a pegboard, showing the radar map around Roanoke (KROA) with the clock, weather, runways and METAR on the right](docs/photo-inkplate10.jpg)
+
+*The real thing: yaft on an Inkplate 10, photographed on 17 Dec 2026. That was before NOTAM
+support was added, so the photo doesn't show any.*
+
 - **Left:** a radar map of the airspace: range rings, compass, water, highways and runways,
   and every aircraft in range. Some get a full ATC-style datablock (callsign and type, route,
   then flight level, ▲/▼/= for climbing, descending or level, ground speed and heading); the rest get a short label.
