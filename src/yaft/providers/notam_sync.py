@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
-import json
 import logging
 import tempfile
 import threading
@@ -25,6 +24,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .daily_limit import DailyLimit
 from .http import FetchError, Http, RateLimited
 from .notam import NotamDB, read_notams
 
@@ -63,55 +63,6 @@ def host_url(url: str) -> str:
     """Just scheme and host, so the longer addresses in the FAA's email work too."""
     parts = urlsplit(url.strip())
     return f"{parts.scheme}://{parts.netloc}"
-
-
-class LimitReached(RateLimited):
-    """The daily limit is used up; nothing is sent until the next UTC day."""
-
-
-class DailyLimit:
-    """Counts requests per UTC day in a small file, so restarting yaft doesn't start over."""
-
-    def __init__(self, limit: int, path: Path | None = None):
-        self.limit = limit
-        self.path = path  # None = count in memory only
-        self._counts: dict[str, int] = {}  # "2026-12-22" -> requests
-        self._logged = ""  # the day the limit was last logged for
-
-    def _read(self) -> None:
-        """Merge in the file: `yaft notams` may have counted requests there since."""
-        try:
-            saved = {str(day): int(n) for day, n in json.loads(self.path.read_text()).items()}
-        except FileNotFoundError:
-            return
-        except (OSError, ValueError, TypeError, AttributeError) as e:
-            log.warning("notams: can't read the request count in %s: %s", self.path, e)
-            return
-        for day, n in saved.items():
-            self._counts[day] = max(n, self._counts.get(day, 0))
-
-    def spend(self) -> None:
-        """Count one request, before it is sent. Raises LimitReached if there are none left."""
-        if self.path:
-            self._read()
-        today = f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d}"
-        used = self._counts.get(today, 0)
-        if used >= self.limit:
-            message = f"daily limit of {self.limit} NOTAM requests reached; not asking again until 00:00 UTC"
-            if self._logged != today:
-                self._logged = today
-                log.warning("notams: %s. Normal use stays below this, so check the log for the cause", message)
-            raise LimitReached(message)
-        # A few days are kept because a Pi's clock can start in the past until it is set.
-        self._counts = dict(sorted(self._counts.items())[-7:]) | {today: used + 1}
-        if self.path:
-            try:
-                self.path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = self.path.with_suffix(".part")
-                tmp.write_text(json.dumps(self._counts))
-                tmp.replace(self.path)
-            except OSError as e:
-                log.warning("notams: can't save today's request count to %s: %s", self.path, e)
 
 
 class NotamSync:

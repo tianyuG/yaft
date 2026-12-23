@@ -4,6 +4,7 @@ import time
 from email.utils import formatdate
 
 import pytest
+import requests
 from test_config_scheduler import example
 
 from yaft import config
@@ -19,7 +20,6 @@ class FakeResponse:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            import requests
             raise requests.HTTPError(f"{self.status_code}")
 
     def json(self):
@@ -139,14 +139,81 @@ def test_usage_restarts_when_the_allowance_refills(monkeypatch):
 
 
 def test_daily_limit_config():
-    keyed = {"aircraft": {"api_key": "abc"}}
-    for limit, warns in ((0, True), (1000, True), (7200, False)):
-        d = example()
-        d["config"]["aircraft"].update(poll_interval=30, daily_limit=limit)
-        assert any("requests a day" in w for w in config.parse(d, keyed).warnings) == warns
+    d = example()
     d["config"]["aircraft"]["daily_limit"] = -1
     with pytest.raises(config.ConfigError, match="daily_limit"):
         config.parse(d)
+
+
+def keyed(tmp_path, *responses, **kw):
+    """adsb.lol with an API key: its answers have no x-ratelimit-* headers."""
+    return AircraftSource(http_with(*responses), ADSB_LOL, "k123", count_file=tmp_path / "count.json", **kw)
+
+
+def test_keyed_requests_are_counted_across_restarts(tmp_path, monkeypatch):
+    now = 20000 * 86400 + 43200.0  # 12:00 UTC
+    monkeypatch.setattr(time, "time", lambda: now)
+    src = keyed(tmp_path, FakeResponse(), FakeResponse())
+    assert src.usage_text() == "0/1000"
+    src.fetch(37, -80, 10)
+    src.fetch(38, -80, 10)
+    assert src.usage_text() == "2/1000"
+    restarted = keyed(tmp_path)
+    assert restarted.usage_text() == "2/1000"
+    assert restarted.pace_seconds() == pytest.approx(43200 / 988)
+    now += 43200  # refilled
+    assert restarted.usage_text() == "0/1000"
+
+
+def test_a_keyed_day_stays_within_the_limits(tmp_path, monkeypatch):
+    """Asked every 5 seconds from 00:00 UTC, and again from an hour before the refill."""
+    now = 20000 * 86400.0
+    monkeypatch.setattr(time, "time", lambda: now)
+    for start, most in ((0, 1000), (86400 + 82800, 300)):
+        now = 20000 * 86400.0 + start
+        src = keyed(tmp_path)
+        times = []
+        monkeypatch.setattr(src.http.session, "request", lambda *a, **kw: times.append(now) or FakeResponse())
+        end = (now // 86400 + 1) * 86400
+        while now < end:
+            src.fetch(37, -80, 10, ttl=3)
+            now += 5
+        assert 0.7 * most < len(times) <= most
+        assert end - times[-1] < 300  # not used up early
+
+
+def test_keyed_requests_stop_at_the_daily_limit(tmp_path):
+    src = keyed(tmp_path, *(FakeResponse() for _ in range(3)), daily_limit=3)
+    for lat in (1, 2, 3):  # different places, so nothing comes from the cache
+        src.fetch(lat, -80, 10)
+    with pytest.raises(RateLimited, match="daily limit of 3 adsb.lol"):
+        src.fetch(4, -80, 10)
+    assert len(src.http.session.calls) == 3
+
+
+def test_no_network_uses_none_of_the_allowance(tmp_path):
+    src = keyed(tmp_path)
+
+    def down(*a, **kw):
+        raise requests.ConnectionError("no network")
+
+    src.http.session.request = down
+    with pytest.raises(FetchError):
+        src.fetch(37, -80, 10)
+    assert src.usage_text() == "0/1000"
+
+
+def test_a_reported_quota_wins_over_our_count(tmp_path):
+    src = keyed(tmp_path, FakeResponse(headers=QUOTA))
+    src.fetch(37, -80, 10)
+    assert src.usage_text() == "390/500"
+
+
+def test_the_key_leaves_other_feeds_unpaced(tmp_path):
+    h = http_with(FakeResponse())
+    src = AircraftSource(h, "http://receiver.local/data/aircraft.json", "k123", count_file=tmp_path / "count.json")
+    src.fetch(37, -80, 10)
+    assert src.pace_seconds() == 0 and src.usage_text() == "" and not h.daily
 
 
 def test_requests_are_spread_over_the_rest_of_the_day():

@@ -10,9 +10,10 @@ import json
 import pytest
 
 from yaft.providers import notam, notam_sync
+from yaft.providers.daily_limit import DailyLimit, LimitReached
 from yaft.providers.http import FetchError, Http, RateLimited
 from yaft.providers.notam import NotamDB, NotReady, read_notams
-from yaft.providers.notam_sync import CLASSIFICATIONS, PRODUCTION, STAGING, DailyLimit, LimitReached, NotamSync
+from yaft.providers.notam_sync import CLASSIFICATIONS, PRODUCTION, STAGING, NotamSync
 
 NOW = dt.datetime(2026, 12, 23, 0, 30, tzinfo=dt.timezone.utc)
 HOUR = 3600

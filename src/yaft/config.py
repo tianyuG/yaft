@@ -45,7 +45,7 @@ class AircraftConfig:
     url: str = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
     routes: bool = True
     poll_interval: int = 30
-    daily_limit: int = 0  # requests a day, for when the feed doesn't state its limit; 0 = unknown
+    daily_limit: int = 0  # requests a day, for when the feed doesn't state its limit; 0 = the free key's 1,000
     redraw_on_emergency: bool = False  # also check for emergencies between screen updates
 
 
@@ -191,6 +191,10 @@ class Config:
     secrets: Secrets
     base_dir: Path = Path(".")
     warnings: list[str] = field(default_factory=list)
+
+    @property
+    def aircraft_count_file(self) -> Path:
+        return self.cache_dir / "aircraft_requests.json"
 
     @property
     def notam_count_file(self) -> Path:
@@ -428,7 +432,7 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
     if a.poll_interval < 5:
         problems.append("[config.aircraft] `poll_interval` must be at least 5 seconds")
     if a.daily_limit < 0:
-        problems.append("[config.aircraft] `daily_limit` can't be negative (0 = unknown)")
+        problems.append("[config.aircraft] `daily_limit` can't be negative (0 = the default)")
 
     lg = g.log
     lg.level = lg.level.lower()
@@ -500,23 +504,6 @@ def parse(raw: dict, raw_secrets: dict | None = None, base_dir: Path = Path(".")
         aircraft_api_key=os.environ.get("YAFT_AIRCRAFT_API_KEY",
                                         ((raw_secrets or {}).get("aircraft") or {}).get("api_key", "")).strip(),
     )
-
-    # Without a key adsb.lol reports its quota, and yaft paces itself to fit (see
-    # AircraftSource.pace_seconds). Keyed requests may come without that report.
-    # One request per screen update, or per `poll_interval` when also watching for
-    # emergencies in between; never more often than `poll_interval`.
-    gap = a.poll_interval
-    if not a.redraw_on_emergency:
-        stops = aerodromes.watch + ([aerodromes.home] if aerodromes.show_home_airspace else [])
-        partial = profile.partial_refresh and d.driver == "http"
-        gap = max(gap, d.partial_interval if partial else min((s.refresh for s in stops), default=0))
-    per_day = 86400 / gap if gap > 0 else 0
-    if "api.adsb.lol" in a.url and secrets.aircraft_api_key and per_day > (a.daily_limit or 1000):
-        allows = (f"`daily_limit` is {a.daily_limit:,}. Set `poll_interval` to {-(-86400 // a.daily_limit)} or more" if a.daily_limit else
-                  "a free adsb.lol key allows 1,000 (feeders 7,200). Set `poll_interval` to 90 or more, or set `daily_limit` "
-                  "if your key allows more")
-        warnings.append(
-            f"[config.aircraft] a request every {gap} s is {per_day:.0f} requests a day; {allows}")
 
     if problems:
         raise ConfigError(problems)

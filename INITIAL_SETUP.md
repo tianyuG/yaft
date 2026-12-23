@@ -100,8 +100,8 @@ Edit `config.toml`. Every setting has a comment above it. The ones to look at fi
 | `[aerodromes]` | the airports to cycle through, and `show_home_airspace` |
 
 Leave `profile = "inkplate10_bw"` and `driver = "http"`. If you have FAA credentials or an
-adsb.lol API key, put them in `secrets.toml`. Without a key adsb.lol allows 500 requests a
-day. yaft asks once per screen update, 1,440 a day at the default `partial_interval = 60`, and
+adsb.lol API key, put them in `secrets.toml`. adsb.lol allows 500 requests a
+day without a key and 1,000 with a free one. yaft asks once per screen update, 1,440 a day at the default `partial_interval = 60`, and
 slows down by itself to stay within the allowance.
 
 Check it, download the airport database and map outlines, and render a preview:
@@ -272,7 +272,7 @@ curl -X POST --data next http://yaft.local:8080/command
 | "NOTAMs unavailable" | Run `.venv/bin/python -m yaft notams KROA`, which prints what the FAA's server said. If it says the server refused the client_id and client_secret, check them and `url` in `secrets.toml`: staging and production have separate credentials. If it says the daily limit is reached, yaft has stopped asking until 00:00 UTC; look for the cause at **http://yaft.local:8080/log?q=notam**. |
 | "NOTAMs in a few minutes" | Normal after the first start, while yaft loads the day's full set of NOTAMs: about 10 minutes, because the FAA's production server allows one request every 3 minutes. |
 | Map has no water or roads | Run `prefetch` on the Mac and copy `cache/` across again |
-| Map says "0 ac" and "(old data)" | The aircraft feed isn't answering. Open **http://yaft.local:8080/log?q=aircraft** on the Mac: each failed request is logged with the HTTP status and what the server said. A `429` means the adsb.lol daily allowance (500 without a key) is used up; it refills at 00:00 UTC. |
+| Map says "0 ac" and "(old data)" | The aircraft feed isn't answering. Open **http://yaft.local:8080/log?q=aircraft** on the Mac: each failed request is logged with the HTTP status and what the server said. A `429` means the adsb.lol daily allowance (500 without a key, 1,000 with a free one) is used up; it refills at 00:00 UTC. With a key, check that nothing else is using it. `401` with "invalid api key" means the `api_key` in `secrets.toml` is wrong or was revoked. |
 | Anything else | **http://yaft.local:8080/log** (the last 1,000 log lines), or `journalctl -u yaft -f` on the Pi. For a log file that survives restarts, set `[config.log] file`. To see the Inkplate's own log, open the Arduino IDE's Serial Monitor at 115200 baud. |
 
 To change the config later, edit `~/yaft/config.toml` on the Pi (or on the Mac and copy it

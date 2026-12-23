@@ -109,7 +109,7 @@ Soldered's own examples drives the screen before you flash yaft's sketch.
 
 | What | Source | Key needed? |
 |---|---|---|
-| Aircraft | [adsb.lol](https://adsb.lol) (readsb format; a local receiver works too) | optional (500 requests/day without one) |
+| Aircraft | [adsb.lol](https://adsb.lol) (readsb format; a local receiver works too) | optional (500 requests/day without one, 1,000 with a free one) |
 | Routes | [adsbdb.com](https://www.adsbdb.com) | no |
 | Airports, runways | [OurAirports](https://ourairports.com/data/) | no |
 | Map outlines | [OpenStreetMap](https://www.openstreetmap.org/copyright) via Overpass, © OpenStreetMap contributors (ODbL) | no |

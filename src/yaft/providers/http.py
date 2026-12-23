@@ -10,10 +10,13 @@ import time
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import TYPE_CHECKING, Any, BinaryIO
 from urllib.parse import urlsplit
 
 import requests
+
+if TYPE_CHECKING:
+    from .daily_limit import DailyLimit
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +110,7 @@ class Http:
         self._backoff: dict[str, float] = {}  # host -> time.time() before which we don't ask again
         self.quotas: dict[str, Quota] = {}  # host -> latest x-ratelimit-* reading
         self.limits: dict[str, int] = {}  # host -> latest limit stated, even without a remaining count
+        self.daily: dict[str, DailyLimit] = {}  # host -> our own limit, for hosts that don't report a quota
         self._sent: dict[str, tuple[int, int]] = {}  # host -> (UTC day, requests answered that day)
 
     def sent_today(self, host: str) -> int | None:
@@ -128,6 +132,9 @@ class Http:
         until = self._backoff.get(host, 0)
         if time.time() < until:
             raise RateLimited(f"{method} {url}: rate limited, not asking again for {_duration(until - time.time())}")
+        daily = self.daily.get(host) if host not in self.quotas else None
+        if daily:
+            daily.check()
         started = time.monotonic()
         try:
             r = self.session.request(method, url, params=params, json=json_body, data=form, headers=headers,
@@ -136,6 +143,8 @@ class Http:
             raise FetchError(f"{method} {url}: {type(e).__name__}: {e}") from e
         took = time.monotonic() - started
         self._sent[host] = (int(time.time() // 86400), (self.sent_today(host) or 0) + 1)
+        if daily:  # only what was answered, so a day without a network doesn't use up the allowance
+            daily.record()
         if limit := parse_limit(r.headers):
             self.limits[host] = limit
         quota = parse_quota(r.headers)

@@ -188,19 +188,20 @@ routes = true
 # between, every `poll_interval` (2,880 a day at 30 s).
 # adsb.lol allows 500 a day per IP without an API key, 1,000 with a free key and
 # 7,200 if you feed it; put the key in secrets.toml. The allowance refills at
-# 00:00 UTC. adsb.lol says in each answer how many requests are left, and yaft
-# spreads those over the rest of the day, so without a key it asks about every
-# 3 minutes, whatever this says, instead of running out after a few hours and
-# showing "(old data)" until the refill.
+# 00:00 UTC. yaft spreads the requests that are left over the rest of the day,
+# whatever this says, instead of running out after a few hours and showing
+# "(old data)" until the refill. At the start of the day that is about one every
+# 3 minutes without a key and every 90 seconds with a free one.
 # During quiet hours yaft makes no requests at all (see [config.quiet_hours]).
 poll_interval = 30
 
 # The bottom right of the map shows the adsb.lol requests used and the limit,
-# e.g. "adsb.lol 123/500". Both come from adsb.lol's answers when it states them,
-# so a new limit shows up by itself. If it states neither (it may not with an API
-# key), yaft counts its own requests since 00:00 UTC, starting again from 0 when
-# it restarts, and shows this number as the limit. 0 = unknown: show only the
-# count. This doesn't slow yaft down; `poll_interval` does.
+# e.g. "adsb.lol 123/500". Without an API key both come from adsb.lol's answers.
+# With a key adsb.lol doesn't say, so yaft counts its own requests since 00:00 UTC
+# (in the cache folder, so a restart doesn't lose the count), keeps to this many a
+# day and shows it as the limit. 0 = 1,000, a free key's allowance.
+# It can't see requests made with the same key elsewhere: to use one key on two
+# computers, set this on each so that together they stay within the allowance.
 daily_limit = 0
 
 # true = also check aircraft between screen updates, every `poll_interval`
